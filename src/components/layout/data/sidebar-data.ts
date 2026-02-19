@@ -1,0 +1,123 @@
+import {
+  Bell,
+  LayoutDashboard,
+  Monitor,
+  Building2,
+  Palette,
+  Settings,
+  UserCog,
+  Users,
+  Wrench,
+} from 'lucide-react'
+import { type SidebarData } from '../types'
+
+export const sidebarData: SidebarData = {
+  user: {
+    name: 'CRM Staff',
+    email: 'staff@yoga.marketplace',
+    avatar: '/avatars/shadcn.jpg',
+  },
+  teams: [
+    {
+      name: 'WY CRM',
+      logo: Users,
+      plan: 'Internal Staff Management',
+    },
+  ],
+  navGroups: [
+    {
+      title: 'General',
+      items: [
+        {
+          title: 'Dashboard',
+          url: '/',
+          icon: LayoutDashboard,
+        },
+        {
+          title: 'CRM Users',
+          url: '/crm-users',
+          icon: UserCog,
+          superadminOnly: true,
+        },
+        {
+          title: 'App Users',
+          url: '/admin-users',
+          icon: Users,
+          superadminOnly: true,
+        },
+        {
+          title: 'Organizers',
+          url: '/organizers',
+          icon: Building2,
+          superadminOnly: true,
+        },
+        {
+          title: 'Retreats',
+          url: '/retreats',
+          icon: Building2,
+          superadminOnly: true,
+        },
+        {
+          title: 'Workshops',
+          url: '/workshops',
+          icon: Building2,
+          superadminOnly: true,
+        },
+        {
+          title: 'Instructors',
+          url: '/instructors',
+          icon: Building2,
+          superadminOnly: true,
+        },
+        {
+          title: 'Locations',
+          url: '/locations',
+          icon: Building2,
+          superadminOnly: true,
+        },
+        {
+          title: 'Orders',
+          url: '/orders',
+          icon: Building2,
+          superadminOnly: true,
+        },
+      ],
+    },
+    {
+      title: 'Settings',
+      items: [
+        {
+          title: 'Settings',
+          icon: Settings,
+          items: [
+            {
+              title: 'Profile',
+              url: '/settings',
+              icon: UserCog,
+            },
+            {
+              title: 'Account',
+              url: '/settings/account',
+              icon: Wrench,
+            },
+            {
+              title: 'Appearance',
+              url: '/settings/appearance',
+              icon: Palette,
+            },
+            {
+              title: 'Notifications',
+              url: '/settings/notifications',
+              icon: Bell,
+            },
+            {
+              title: 'Display',
+              url: '/settings/display',
+              icon: Monitor,
+            },
+          ],
+        },
+      ],
+    },
+  ],
+}

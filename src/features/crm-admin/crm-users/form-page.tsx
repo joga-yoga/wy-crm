@@ -1,0 +1,199 @@
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useNavigate } from '@tanstack/react-router'
+import { useEffect } from 'react'
+import { useForm } from 'react-hook-form'
+import { z } from 'zod'
+import { toast } from 'sonner'
+import { ConfigDrawer } from '@/components/config-drawer'
+import { Header } from '@/components/layout/header'
+import { Main } from '@/components/layout/main'
+import { ProfileDropdown } from '@/components/profile-dropdown'
+import { Search } from '@/components/search'
+import { ThemeSwitch } from '@/components/theme-switch'
+import { Button } from '@/components/ui/button'
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
+import { Input } from '@/components/ui/input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Switch } from '@/components/ui/switch'
+import { createCRMUser, getCRMUser, updateCRMUser } from '@/services/api'
+import { UserRole } from '@/types/crm-user'
+
+const schema = z.object({
+  full_name: z.string().trim().min(1, 'Full name is required'),
+  email: z.email({ error: 'Invalid email' }).trim(),
+  role: z.nativeEnum(UserRole),
+  is_active: z.boolean(),
+})
+
+type Values = z.infer<typeof schema>
+
+type CRMUserFormPageProps = {
+  mode: 'create' | 'edit'
+  userId?: string
+}
+
+export function CRMUserFormPage({ mode, userId }: CRMUserFormPageProps) {
+  const isEdit = mode === 'edit'
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+
+  const form = useForm<Values>({
+    resolver: zodResolver(schema),
+    defaultValues: {
+      full_name: '',
+      email: '',
+      role: UserRole.SUPPORT,
+      is_active: true,
+    },
+  })
+
+  const { data: crmUser } = useQuery({
+    queryKey: ['crm-user', userId],
+    queryFn: () => getCRMUser(userId as string),
+    enabled: isEdit && Boolean(userId),
+  })
+
+  useEffect(() => {
+    if (!isEdit || !crmUser) return
+    form.reset({
+      full_name: crmUser.full_name,
+      email: crmUser.email,
+      role: crmUser.role,
+      is_active: crmUser.is_active,
+    })
+  }, [crmUser, form, isEdit])
+
+  const createMutation = useMutation({
+    mutationFn: createCRMUser,
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['crm-users'] })
+      toast.success('CRM user created')
+      navigate({ to: '/crm-users' })
+    },
+  })
+
+  const updateMutation = useMutation({
+    mutationFn: ({ id, payload }: { id: string; payload: { role: UserRole; is_active: boolean } }) =>
+      updateCRMUser(id, payload),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['crm-users'] })
+      toast.success('CRM user updated')
+      navigate({ to: '/crm-users' })
+    },
+  })
+
+  return (
+    <>
+      <Header fixed>
+        <Search />
+        <div className='ms-auto flex items-center space-x-4'>
+          <ThemeSwitch />
+          <ConfigDrawer />
+          <ProfileDropdown />
+        </div>
+      </Header>
+
+      <Main className='max-w-2xl'>
+        <div className='mb-4'>
+          <h2 className='text-2xl font-bold tracking-tight'>{isEdit ? 'Edit CRM User' : 'Create CRM User'}</h2>
+        </div>
+
+        <Form {...form}>
+          <form
+            className='space-y-4'
+            onSubmit={form.handleSubmit(async (values) => {
+              if (isEdit) {
+                await updateMutation.mutateAsync({
+                  id: userId as string,
+                  payload: { role: values.role, is_active: values.is_active },
+                })
+                return
+              }
+
+              await createMutation.mutateAsync(values)
+            })}
+          >
+            <FormField
+              control={form.control}
+              name='full_name'
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Full Name</FormLabel>
+                  <FormControl>
+                    <Input {...field} disabled={isEdit} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name='email'
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Email</FormLabel>
+                  <FormControl>
+                    <Input {...field} type='email' disabled={isEdit} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name='role'
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Role</FormLabel>
+                  <FormControl>
+                    <Select
+                      value={field.value}
+                      onValueChange={(value) => field.onChange(value as UserRole)}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder='Select role' />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {Object.values(UserRole).map((role) => (
+                          <SelectItem key={role} value={role}>
+                            {role}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name='is_active'
+              render={({ field }) => (
+                <FormItem className='flex items-center justify-between rounded-md border p-3'>
+                  <FormLabel>Status</FormLabel>
+                  <FormControl>
+                    <Switch checked={field.value} onCheckedChange={field.onChange} />
+                  </FormControl>
+                </FormItem>
+              )}
+            />
+
+            <div className='flex gap-2'>
+              <Button type='button' variant='outline' onClick={() => navigate({ to: '/crm-users' })}>
+                Cancel
+              </Button>
+              <Button type='submit' disabled={createMutation.isPending || updateMutation.isPending}>
+                Save
+              </Button>
+            </div>
+          </form>
+        </Form>
+      </Main>
+    </>
+  )
+}
