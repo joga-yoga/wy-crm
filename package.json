@@ -3,7 +3,6 @@
   "private": false,
   "version": "2.2.1",
   "type": "module",
-  "packageManager": "pnpm@7.5.2",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
@@ -59,10 +58,8 @@
     "zustand": "^5.0.9"
   },
   "devDependencies": {
-    "@esbuild/darwin-x64": "^0.27.3",
     "@eslint/js": "^9.39.2",
     "@faker-js/faker": "^10.1.0",
-    "@rollup/rollup-darwin-x64": "^4.57.1",
     "@tanstack/eslint-plugin-query": "^5.91.2",
     "@tanstack/react-query-devtools": "^5.91.1",
     "@tanstack/react-router-devtools": "^1.141.2",
