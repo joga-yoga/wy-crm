@@ -51,12 +51,17 @@ export function OrganizersListPage() {
             <h2 className='text-2xl font-bold tracking-tight'>Organizers</h2>
             <p className='text-muted-foreground'>SUPERADMIN CRUD for organizers.</p>
           </div>
-          <Button asChild className='space-x-1'>
-            <Link to='/organizers/new'>
-              <span>Add Organizer</span>
-              <Plus size={18} />
-            </Link>
-          </Button>
+          <div className='flex flex-wrap gap-2'>
+            <Button asChild variant='outline'>
+              <Link to='/organizers/new-as-admin'>Add Organizer as Admin</Link>
+            </Button>
+            <Button asChild className='space-x-1'>
+              <Link to='/organizers/new'>
+                <span>Add Organizer</span>
+                <Plus size={18} />
+              </Link>
+            </Button>
+          </div>
         </div>
 
         <div className='overflow-hidden rounded-md border'>

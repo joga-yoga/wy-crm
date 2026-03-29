@@ -11,7 +11,11 @@ import {
   type AdminOrderPayload,
   type CRMMe,
 } from '@/types/admin-core'
-import { type AdminOrganizerPayload, type AdminOrganizer } from '@/types/admin-organizer'
+import {
+  type AdminOrganizerCreateAsAdminPayload,
+  type AdminOrganizerPayload,
+  type AdminOrganizer,
+} from '@/types/admin-organizer'
 import { type AdminUserPayload, type AdminUser } from '@/types/admin-user'
 import { type CRMUser } from '@/types/crm-user'
 
@@ -143,6 +147,14 @@ export async function getAdminOrganizer(id: AdminOrganizer['id']) {
 export async function createAdminOrganizer(payload: AdminOrganizerPayload) {
   const { data } = await apiClient.post<AdminOrganizer>(
     CRM_ADMIN_ORGANIZERS_ENDPOINT,
+    payload
+  )
+  return data
+}
+
+export async function createAdminOrganizerAsAdmin(payload: AdminOrganizerCreateAsAdminPayload) {
+  const { data } = await apiClient.post<AdminOrganizer>(
+    `${CRM_ADMIN_ORGANIZERS_ENDPOINT}/create-as-admin`,
     payload
   )
   return data

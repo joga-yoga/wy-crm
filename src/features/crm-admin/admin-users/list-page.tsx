@@ -64,6 +64,7 @@ export function AdminUsersListPage() {
             <TableHeader>
               <TableRow>
                 <TableHead>Email</TableHead>
+                <TableHead>Admin Created</TableHead>
                 <TableHead>Active</TableHead>
                 <TableHead>Verified</TableHead>
                 <TableHead className='w-28'>Actions</TableHead>
@@ -73,7 +74,7 @@ export function AdminUsersListPage() {
               {isLoading || isFetching ? (
                 Array.from({ length: 5 }).map((_, idx) => (
                   <TableRow key={idx}>
-                    {Array.from({ length: 4 }).map((__, cidx) => (
+                    {Array.from({ length: 5 }).map((__, cidx) => (
                       <TableCell key={cidx}>
                         <Skeleton className='h-5 w-full max-w-[220px]' />
                       </TableCell>
@@ -84,6 +85,11 @@ export function AdminUsersListPage() {
                 data.map((item) => (
                   <TableRow key={item.id}>
                     <TableCell>{item.email}</TableCell>
+                    <TableCell>
+                      <Badge variant={item.created_by_admin ? 'default' : 'secondary'}>
+                        {item.created_by_admin ? 'Yes' : 'No'}
+                      </Badge>
+                    </TableCell>
                     <TableCell>
                       <Badge variant={item.is_active ? 'default' : 'secondary'}>
                         {item.is_active ? 'Active' : 'Inactive'}
@@ -114,7 +120,7 @@ export function AdminUsersListPage() {
                 ))
               ) : (
                 <TableRow>
-                  <TableCell colSpan={4} className='h-24 text-center'>
+                  <TableCell colSpan={5} className='h-24 text-center'>
                     No users found.
                   </TableCell>
                 </TableRow>

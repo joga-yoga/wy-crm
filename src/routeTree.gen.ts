@@ -48,6 +48,7 @@ import { Route as AuthenticatedSettingsDisplayRouteImport } from './routes/_auth
 import { Route as AuthenticatedSettingsAppearanceRouteImport } from './routes/_authenticated/settings/appearance'
 import { Route as AuthenticatedSettingsAccountRouteImport } from './routes/_authenticated/settings/account'
 import { Route as AuthenticatedRetreatsNewRouteImport } from './routes/_authenticated/retreats/new'
+import { Route as AuthenticatedOrganizersNewAsAdminRouteImport } from './routes/_authenticated/organizers/new-as-admin'
 import { Route as AuthenticatedOrganizersNewRouteImport } from './routes/_authenticated/organizers/new'
 import { Route as AuthenticatedOrdersNewRouteImport } from './routes/_authenticated/orders/new'
 import { Route as AuthenticatedLocationsNewRouteImport } from './routes/_authenticated/locations/new'
@@ -274,6 +275,12 @@ const AuthenticatedRetreatsNewRoute =
     path: '/retreats/new',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedOrganizersNewAsAdminRoute =
+  AuthenticatedOrganizersNewAsAdminRouteImport.update({
+    id: '/organizers/new-as-admin',
+    path: '/organizers/new-as-admin',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedOrganizersNewRoute =
   AuthenticatedOrganizersNewRouteImport.update({
     id: '/organizers/new',
@@ -385,6 +392,7 @@ export interface FileRoutesByFullPath {
   '/locations/new': typeof AuthenticatedLocationsNewRoute
   '/orders/new': typeof AuthenticatedOrdersNewRoute
   '/organizers/new': typeof AuthenticatedOrganizersNewRoute
+  '/organizers/new-as-admin': typeof AuthenticatedOrganizersNewAsAdminRoute
   '/retreats/new': typeof AuthenticatedRetreatsNewRoute
   '/settings/account': typeof AuthenticatedSettingsAccountRoute
   '/settings/appearance': typeof AuthenticatedSettingsAppearanceRoute
@@ -437,6 +445,7 @@ export interface FileRoutesByTo {
   '/locations/new': typeof AuthenticatedLocationsNewRoute
   '/orders/new': typeof AuthenticatedOrdersNewRoute
   '/organizers/new': typeof AuthenticatedOrganizersNewRoute
+  '/organizers/new-as-admin': typeof AuthenticatedOrganizersNewAsAdminRoute
   '/retreats/new': typeof AuthenticatedRetreatsNewRoute
   '/settings/account': typeof AuthenticatedSettingsAccountRoute
   '/settings/appearance': typeof AuthenticatedSettingsAppearanceRoute
@@ -494,6 +503,7 @@ export interface FileRoutesById {
   '/_authenticated/locations/new': typeof AuthenticatedLocationsNewRoute
   '/_authenticated/orders/new': typeof AuthenticatedOrdersNewRoute
   '/_authenticated/organizers/new': typeof AuthenticatedOrganizersNewRoute
+  '/_authenticated/organizers/new-as-admin': typeof AuthenticatedOrganizersNewAsAdminRoute
   '/_authenticated/retreats/new': typeof AuthenticatedRetreatsNewRoute
   '/_authenticated/settings/account': typeof AuthenticatedSettingsAccountRoute
   '/_authenticated/settings/appearance': typeof AuthenticatedSettingsAppearanceRoute
@@ -549,6 +559,7 @@ export interface FileRouteTypes {
     | '/locations/new'
     | '/orders/new'
     | '/organizers/new'
+    | '/organizers/new-as-admin'
     | '/retreats/new'
     | '/settings/account'
     | '/settings/appearance'
@@ -601,6 +612,7 @@ export interface FileRouteTypes {
     | '/locations/new'
     | '/orders/new'
     | '/organizers/new'
+    | '/organizers/new-as-admin'
     | '/retreats/new'
     | '/settings/account'
     | '/settings/appearance'
@@ -657,6 +669,7 @@ export interface FileRouteTypes {
     | '/_authenticated/locations/new'
     | '/_authenticated/orders/new'
     | '/_authenticated/organizers/new'
+    | '/_authenticated/organizers/new-as-admin'
     | '/_authenticated/retreats/new'
     | '/_authenticated/settings/account'
     | '/_authenticated/settings/appearance'
@@ -980,6 +993,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedRetreatsNewRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/organizers/new-as-admin': {
+      id: '/_authenticated/organizers/new-as-admin'
+      path: '/organizers/new-as-admin'
+      fullPath: '/organizers/new-as-admin'
+      preLoaderRoute: typeof AuthenticatedOrganizersNewAsAdminRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/organizers/new': {
       id: '/_authenticated/organizers/new'
       path: '/organizers/new'
@@ -1121,6 +1141,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedLocationsNewRoute: typeof AuthenticatedLocationsNewRoute
   AuthenticatedOrdersNewRoute: typeof AuthenticatedOrdersNewRoute
   AuthenticatedOrganizersNewRoute: typeof AuthenticatedOrganizersNewRoute
+  AuthenticatedOrganizersNewAsAdminRoute: typeof AuthenticatedOrganizersNewAsAdminRoute
   AuthenticatedRetreatsNewRoute: typeof AuthenticatedRetreatsNewRoute
   AuthenticatedWorkshopsNewRoute: typeof AuthenticatedWorkshopsNewRoute
   AuthenticatedAdminUsersIndexRoute: typeof AuthenticatedAdminUsersIndexRoute
@@ -1156,6 +1177,8 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedLocationsNewRoute: AuthenticatedLocationsNewRoute,
   AuthenticatedOrdersNewRoute: AuthenticatedOrdersNewRoute,
   AuthenticatedOrganizersNewRoute: AuthenticatedOrganizersNewRoute,
+  AuthenticatedOrganizersNewAsAdminRoute:
+    AuthenticatedOrganizersNewAsAdminRoute,
   AuthenticatedRetreatsNewRoute: AuthenticatedRetreatsNewRoute,
   AuthenticatedWorkshopsNewRoute: AuthenticatedWorkshopsNewRoute,
   AuthenticatedAdminUsersIndexRoute: AuthenticatedAdminUsersIndexRoute,

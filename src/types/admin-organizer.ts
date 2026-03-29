@@ -20,3 +20,11 @@ export interface AdminOrganizerPayload {
   phone_verified?: boolean
   google_place_id?: string | null
 }
+
+export interface AdminOrganizerCreateAsAdminPayload {
+  email: string
+  password: string
+  phone_number: string
+  name: string
+  description?: string | null
+}
