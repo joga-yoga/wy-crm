@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useNavigate } from '@tanstack/react-router'
 import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -20,6 +21,7 @@ import { type AdminUser } from '@/types/admin-user'
 const QUERY_KEY = ['admin-users'] as const
 
 export function AdminUsersListPage() {
+  const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [toDelete, setToDelete] = useState<AdminUser | null>(null)
 
@@ -83,9 +85,13 @@ export function AdminUsersListPage() {
                 ))
               ) : data.length ? (
                 data.map((item) => (
-                  <TableRow key={item.id}>
+                  <TableRow
+                    key={item.id}
+                    className='cursor-pointer'
+                    onClick={() => navigate({ to: '/admin-users/$userId/edit', params: { userId: item.id } })}
+                  >
                     <TableCell>{item.email}</TableCell>
-                    <TableCell>
+                    <TableCell onClick={(event) => event.stopPropagation()}>
                       <Badge variant={item.created_by_admin ? 'default' : 'secondary'}>
                         {item.created_by_admin ? 'Yes' : 'No'}
                       </Badge>
@@ -101,16 +107,23 @@ export function AdminUsersListPage() {
                       </Badge>
                     </TableCell>
                     <TableCell>
-                      <div className='flex items-center gap-2'>
+                      <div className='flex items-center gap-2' onClick={(event) => event.stopPropagation()}>
                         <Button size='icon' variant='outline' asChild>
-                          <Link to='/admin-users/$userId/edit' params={{ userId: item.id }}>
+                          <Link
+                            to='/admin-users/$userId/edit'
+                            params={{ userId: item.id }}
+                            onClick={(event) => event.stopPropagation()}
+                          >
                             <Pencil size={16} />
                           </Link>
                         </Button>
                         <Button
                           size='icon'
                           variant='destructive'
-                          onClick={() => setToDelete(item)}
+                          onClick={(event) => {
+                            event.stopPropagation()
+                            setToDelete(item)
+                          }}
                         >
                           <Trash2 size={16} />
                         </Button>

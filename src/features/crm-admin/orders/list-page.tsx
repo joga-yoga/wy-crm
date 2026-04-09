@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useNavigate } from '@tanstack/react-router'
 import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -19,6 +20,7 @@ import { type AdminOrder } from '@/types/admin-core'
 const QUERY_KEY = ['admin-orders'] as const
 
 export function OrdersListPage() {
+  const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [toDelete, setToDelete] = useState<AdminOrder | null>(null)
 
@@ -85,22 +87,33 @@ export function OrdersListPage() {
                 ))
               ) : data.length ? (
                 data.map((item) => (
-                  <TableRow key={item.id}>
+                  <TableRow
+                    key={item.id}
+                    className='cursor-pointer'
+                    onClick={() => navigate({ to: '/orders/$orderId/edit', params: { orderId: item.id } })}
+                  >
                     <TableCell>{item.email}</TableCell>
                     <TableCell>{item.event_id}</TableCell>
                     <TableCell>{item.customer_name || '-'}</TableCell>
                     <TableCell>{item.preferred_contact || '-'}</TableCell>
-                    <TableCell>
-                      <div className='flex items-center gap-2'>
+                    <TableCell onClick={(event) => event.stopPropagation()}>
+                      <div className='flex items-center gap-2' onClick={(event) => event.stopPropagation()}>
                         <Button size='icon' variant='outline' asChild>
-                          <Link to='/orders/$orderId/edit' params={{ orderId: item.id }}>
+                          <Link
+                            to='/orders/$orderId/edit'
+                            params={{ orderId: item.id }}
+                            onClick={(event) => event.stopPropagation()}
+                          >
                             <Pencil size={16} />
                           </Link>
                         </Button>
                         <Button
                           size='icon'
                           variant='destructive'
-                          onClick={() => setToDelete(item)}
+                          onClick={(event) => {
+                            event.stopPropagation()
+                            setToDelete(item)
+                          }}
                         >
                           <Trash2 size={16} />
                         </Button>

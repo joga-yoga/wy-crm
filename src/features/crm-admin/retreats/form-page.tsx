@@ -6,6 +6,7 @@ import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { toast } from 'sonner'
 import { ConfigDrawer } from '@/components/config-drawer'
+import { EntityJsonModal } from '@/components/entity-json-modal'
 import { Header } from '@/components/layout/header'
 import { Main } from '@/components/layout/main'
 import { ProfileDropdown } from '@/components/profile-dropdown'
@@ -102,10 +103,11 @@ export function RetreatFormPage({ mode, eventId }: RetreatFormPageProps) {
       </Header>
 
       <Main className='max-w-2xl'>
-        <div className='mb-4'>
+        <div className='mb-4 flex items-start justify-between gap-3'>
           <h2 className='text-2xl font-bold tracking-tight'>
             {isEdit ? 'Edit Retreat' : 'Create Retreat'}
           </h2>
+          {isEdit ? <EntityJsonModal entityName='Retreat' data={retreat} /> : null}
         </div>
 
         <Form {...form}>

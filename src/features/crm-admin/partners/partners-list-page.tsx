@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useNavigate } from '@tanstack/react-router'
 import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -20,6 +21,7 @@ import { type AdminPartner } from '@/types/admin-partner'
 const QUERY_KEY = ['admin-partners'] as const
 
 export function PartnersListPage() {
+  const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [toDelete, setToDelete] = useState<AdminPartner | null>(null)
 
@@ -88,26 +90,37 @@ export function PartnersListPage() {
                 ))
               ) : data.length ? (
                 data.map((item) => (
-                  <TableRow key={item.id}>
+                  <TableRow
+                    key={item.id}
+                    className='cursor-pointer'
+                    onClick={() => navigate({ to: '/partners/$partnerId/edit', params: { partnerId: item.id } })}
+                  >
                     <TableCell>{item.name || '-'}</TableCell>
                     <TableCell>{item.user_id}</TableCell>
                     <TableCell>{item.phone_number || '-'}</TableCell>
-                    <TableCell>
+                    <TableCell onClick={(event) => event.stopPropagation()}>
                       <Badge variant={item.phone_verified ? 'default' : 'secondary'}>
                         {item.phone_verified ? 'Verified' : 'Unverified'}
                       </Badge>
                     </TableCell>
                     <TableCell>
-                      <div className='flex items-center gap-2'>
+                      <div className='flex items-center gap-2' onClick={(event) => event.stopPropagation()}>
                         <Button size='icon' variant='outline' asChild>
-                          <Link to='/partners/$partnerId/edit' params={{ partnerId: item.id }}>
+                          <Link
+                            to='/partners/$partnerId/edit'
+                            params={{ partnerId: item.id }}
+                            onClick={(event) => event.stopPropagation()}
+                          >
                             <Pencil size={16} />
                           </Link>
                         </Button>
                         <Button
                           size='icon'
                           variant='destructive'
-                          onClick={() => setToDelete(item)}
+                          onClick={(event) => {
+                            event.stopPropagation()
+                            setToDelete(item)
+                          }}
                         >
                           <Trash2 size={16} />
                         </Button>

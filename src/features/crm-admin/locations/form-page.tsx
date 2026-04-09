@@ -6,6 +6,7 @@ import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { toast } from 'sonner'
 import { ConfigDrawer } from '@/components/config-drawer'
+import { EntityJsonModal } from '@/components/entity-json-modal'
 import { Header } from '@/components/layout/header'
 import { Main } from '@/components/layout/main'
 import { ProfileDropdown } from '@/components/profile-dropdown'
@@ -116,10 +117,11 @@ export function LocationFormPage({ mode, locationId }: LocationFormPageProps) {
       </Header>
 
       <Main className='max-w-3xl'>
-        <div className='mb-4'>
+        <div className='mb-4 flex items-start justify-between gap-3'>
           <h2 className='text-2xl font-bold tracking-tight'>
             {isEdit ? 'Edit Location' : 'Create Location'}
           </h2>
+          {isEdit ? <EntityJsonModal entityName='Location' data={location} /> : null}
         </div>
 
         <Form {...form}>

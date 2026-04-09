@@ -7,6 +7,7 @@ import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { toast } from 'sonner'
 import { ConfigDrawer } from '@/components/config-drawer'
+import { EntityJsonModal } from '@/components/entity-json-modal'
 import { Header } from '@/components/layout/header'
 import { Main } from '@/components/layout/main'
 import { handleServerError } from '@/lib/handle-server-error'
@@ -164,10 +165,11 @@ export function PartnerFormPage({ mode, partnerId }: PartnerFormPageProps) {
       </Header>
 
       <Main className='max-w-2xl'>
-        <div className='mb-4'>
+        <div className='mb-4 flex items-start justify-between gap-3'>
           <h2 className='text-2xl font-bold tracking-tight'>
             {isEdit ? 'Edit Partner' : 'Create Partner'}
           </h2>
+          {isEdit ? <EntityJsonModal entityName='Partner' data={partner} /> : null}
           {isEdit ? (
             <p className='text-muted-foreground'>Update the partner profile and linked user account.</p>
           ) : null}
