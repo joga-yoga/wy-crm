@@ -57,14 +57,14 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import {
-  createAdminOrganizer,
-  deleteAdminOrganizer,
-  getAdminOrganizers,
-  updateAdminOrganizer,
+  createAdminPartner,
+  deleteAdminPartner,
+  getAdminPartners,
+  updateAdminPartner,
 } from '@/services/api'
-import { type AdminOrganizer, type AdminOrganizerPayload } from '@/types/admin-organizer'
+import { type AdminPartner, type AdminPartnerPayload } from '@/types/admin-partner'
 
-const QUERY_KEY = ['admin-organizers'] as const
+const QUERY_KEY = ['admin-partners'] as const
 
 const formSchema = z.object({
   user_id: z.string().min(1, 'User ID is required'),
@@ -77,15 +77,15 @@ const formSchema = z.object({
 
 type FormValues = z.infer<typeof formSchema>
 
-export function Organizers() {
+export function Partners() {
   const queryClient = useQueryClient()
   const [sorting, setSorting] = useState<SortingState>([])
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([])
   const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({})
 
   const [formOpen, setFormOpen] = useState(false)
-  const [currentRow, setCurrentRow] = useState<AdminOrganizer | null>(null)
-  const [deleteRow, setDeleteRow] = useState<AdminOrganizer | null>(null)
+  const [currentRow, setCurrentRow] = useState<AdminPartner | null>(null)
+  const [deleteRow, setDeleteRow] = useState<AdminPartner | null>(null)
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
@@ -101,14 +101,14 @@ export function Organizers() {
 
   const { data = [], isLoading, isFetching } = useQuery({
     queryKey: QUERY_KEY,
-    queryFn: getAdminOrganizers,
+    queryFn: getAdminPartners,
   })
 
   const createMutation = useMutation({
-    mutationFn: createAdminOrganizer,
+    mutationFn: createAdminPartner,
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: QUERY_KEY })
-      toast.success('Organizer created')
+      toast.success('Partner created')
       setFormOpen(false)
     },
   })
@@ -119,27 +119,27 @@ export function Organizers() {
       payload,
     }: {
       id: string
-      payload: Partial<AdminOrganizerPayload>
+      payload: Partial<AdminPartnerPayload>
     }) =>
-      updateAdminOrganizer(id, payload),
+      updateAdminPartner(id, payload),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: QUERY_KEY })
-      toast.success('Organizer updated')
+      toast.success('Partner updated')
       setFormOpen(false)
       setCurrentRow(null)
     },
   })
 
   const deleteMutation = useMutation({
-    mutationFn: deleteAdminOrganizer,
+    mutationFn: deleteAdminPartner,
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: QUERY_KEY })
-      toast.success('Organizer deleted')
+      toast.success('Partner deleted')
       setDeleteRow(null)
     },
   })
 
-  const columns = useMemo<ColumnDef<AdminOrganizer>[]>(
+  const columns = useMemo<ColumnDef<AdminPartner>[]>(
     () => [
       {
         accessorKey: 'name',
@@ -245,8 +245,8 @@ export function Organizers() {
       <Main className='flex flex-1 flex-col gap-4 sm:gap-6'>
         <div className='flex flex-wrap items-end justify-between gap-2'>
           <div>
-            <h2 className='text-2xl font-bold tracking-tight'>Organizers</h2>
-            <p className='text-muted-foreground'>SUPERADMIN CRUD for organizers.</p>
+            <h2 className='text-2xl font-bold tracking-tight'>Partners</h2>
+            <p className='text-muted-foreground'>SUPERADMIN CRUD for partners.</p>
           </div>
           <Button
             className='space-x-1'
@@ -263,13 +263,13 @@ export function Organizers() {
               setFormOpen(true)
             }}
           >
-            <span>Add Organizer</span>
+            <span>Add Partner</span>
             <Plus size={18} />
           </Button>
         </div>
 
         <div className='flex flex-1 flex-col gap-4'>
-          <DataTableToolbar table={table} searchKey='name' searchPlaceholder='Filter organizers...' />
+          <DataTableToolbar table={table} searchKey='name' searchPlaceholder='Filter partners...' />
           <div className='overflow-hidden rounded-md border'>
             <Table>
               <TableHeader>
@@ -309,7 +309,7 @@ export function Organizers() {
                 ) : (
                   <TableRow>
                     <TableCell colSpan={columns.length} className='h-24 text-center'>
-                      No organizers found.
+                      No partners found.
                     </TableCell>
                   </TableRow>
                 )}
@@ -323,7 +323,7 @@ export function Organizers() {
       <Dialog open={formOpen} onOpenChange={setFormOpen}>
         <DialogContent className='sm:max-w-lg'>
           <DialogHeader className='text-start'>
-            <DialogTitle>{currentRow ? 'Edit Organizer' : 'Create Organizer'}</DialogTitle>
+            <DialogTitle>{currentRow ? 'Edit Partner' : 'Create Partner'}</DialogTitle>
             <DialogDescription>
               {currentRow ? 'Update organizer fields.' : 'Create organizer profile.'}
             </DialogDescription>
@@ -369,7 +369,7 @@ export function Organizers() {
                   <FormItem>
                     <FormLabel>Name</FormLabel>
                     <FormControl>
-                      <Input placeholder='Organizer name' {...field} />
+                      <Input placeholder='Partner name' {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -448,7 +448,7 @@ export function Organizers() {
         onOpenChange={(open) => {
           if (!open) setDeleteRow(null)
         }}
-        title='Delete Organizer'
+        title='Delete Partner'
         desc={
           deleteRow
             ? `Delete organizer ${deleteRow.name || deleteRow.id}? This action cannot be undone.`

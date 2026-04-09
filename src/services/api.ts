@@ -12,10 +12,10 @@ import {
   type CRMMe,
 } from '@/types/admin-core'
 import {
-  type AdminOrganizerCreateAsAdminPayload,
-  type AdminOrganizerPayload,
-  type AdminOrganizer,
-} from '@/types/admin-organizer'
+  type AdminPartnerCreateAsAdminPayload,
+  type AdminPartnerPayload,
+  type AdminPartner,
+} from '@/types/admin-partner'
 import { type AdminUserPayload, type AdminUser } from '@/types/admin-user'
 import { type CRMUser } from '@/types/crm-user'
 
@@ -23,7 +23,7 @@ const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8000'
 const CRM_USERS_ENDPOINT = '/crm/users'
 const CRM_AUTH_ENDPOINT = '/crm/auth'
 const CRM_ADMIN_USERS_ENDPOINT = '/crm/admin/users'
-const CRM_ADMIN_ORGANIZERS_ENDPOINT = '/crm/admin/organizers'
+const CRM_ADMIN_PARTNERS_ENDPOINT = '/crm/admin/partners'
 const CRM_ADMIN_RETREATS_ENDPOINT = '/crm/admin/retreats'
 const CRM_ADMIN_WORKSHOPS_ENDPOINT = '/crm/admin/workshops'
 const CRM_ADMIN_INSTRUCTORS_ENDPOINT = '/crm/admin/instructors'
@@ -132,47 +132,47 @@ export async function deleteAdminUser(id: AdminUser['id']) {
   await apiClient.delete(`${CRM_ADMIN_USERS_ENDPOINT}/${id}`)
 }
 
-export async function getAdminOrganizers() {
-  const { data } = await apiClient.get<AdminOrganizer[]>(
-    CRM_ADMIN_ORGANIZERS_ENDPOINT
+export async function getAdminPartners() {
+  const { data } = await apiClient.get<AdminPartner[]>(
+    CRM_ADMIN_PARTNERS_ENDPOINT
   )
   return data
 }
 
-export async function getAdminOrganizer(id: AdminOrganizer['id']) {
-  const { data } = await apiClient.get<AdminOrganizer>(`${CRM_ADMIN_ORGANIZERS_ENDPOINT}/${id}`)
+export async function getAdminPartner(id: AdminPartner['id']) {
+  const { data } = await apiClient.get<AdminPartner>(`${CRM_ADMIN_PARTNERS_ENDPOINT}/${id}`)
   return data
 }
 
-export async function createAdminOrganizer(payload: AdminOrganizerPayload) {
-  const { data } = await apiClient.post<AdminOrganizer>(
-    CRM_ADMIN_ORGANIZERS_ENDPOINT,
+export async function createAdminPartner(payload: AdminPartnerPayload) {
+  const { data } = await apiClient.post<AdminPartner>(
+    CRM_ADMIN_PARTNERS_ENDPOINT,
     payload
   )
   return data
 }
 
-export async function createAdminOrganizerAsAdmin(payload: AdminOrganizerCreateAsAdminPayload) {
-  const { data } = await apiClient.post<AdminOrganizer>(
-    `${CRM_ADMIN_ORGANIZERS_ENDPOINT}/create-as-admin`,
+export async function createAdminPartnerAsAdmin(payload: AdminPartnerCreateAsAdminPayload) {
+  const { data } = await apiClient.post<AdminPartner>(
+    `${CRM_ADMIN_PARTNERS_ENDPOINT}/create-as-admin`,
     payload
   )
   return data
 }
 
-export async function updateAdminOrganizer(
-  id: AdminOrganizer['id'],
-  payload: Partial<AdminOrganizerPayload>
+export async function updateAdminPartner(
+  id: AdminPartner['id'],
+  payload: Partial<AdminPartnerPayload>
 ) {
-  const { data } = await apiClient.patch<AdminOrganizer>(
-    `${CRM_ADMIN_ORGANIZERS_ENDPOINT}/${id}`,
+  const { data } = await apiClient.patch<AdminPartner>(
+    `${CRM_ADMIN_PARTNERS_ENDPOINT}/${id}`,
     payload
   )
   return data
 }
 
-export async function deleteAdminOrganizer(id: AdminOrganizer['id']) {
-  await apiClient.delete(`${CRM_ADMIN_ORGANIZERS_ENDPOINT}/${id}`)
+export async function deleteAdminPartner(id: AdminPartner['id']) {
+  await apiClient.delete(`${CRM_ADMIN_PARTNERS_ENDPOINT}/${id}`)
 }
 
 export async function getAdminRetreats() {
@@ -186,14 +186,19 @@ export async function getAdminRetreat(id: string) {
 }
 
 export async function createAdminRetreat(payload: AdminEventPayload) {
-  const { data } = await apiClient.post<AdminEvent>(CRM_ADMIN_RETREATS_ENDPOINT, payload)
+  const { organizer_id, ...rest } = payload
+  const { data } = await apiClient.post<AdminEvent>(CRM_ADMIN_RETREATS_ENDPOINT, {
+    ...rest,
+    partner_id: payload.partner_id ?? organizer_id,
+  })
   return data
 }
 
 export async function updateAdminRetreat(id: string, payload: AdminEventPayload) {
+  const { organizer_id, ...rest } = payload
   const { data } = await apiClient.patch<AdminEvent>(
     `${CRM_ADMIN_RETREATS_ENDPOINT}/${id}`,
-    payload
+    { ...rest, partner_id: payload.partner_id ?? organizer_id }
   )
   return data
 }
@@ -213,14 +218,19 @@ export async function getAdminWorkshop(id: string) {
 }
 
 export async function createAdminWorkshop(payload: AdminEventPayload) {
-  const { data } = await apiClient.post<AdminEvent>(CRM_ADMIN_WORKSHOPS_ENDPOINT, payload)
+  const { organizer_id, ...rest } = payload
+  const { data } = await apiClient.post<AdminEvent>(CRM_ADMIN_WORKSHOPS_ENDPOINT, {
+    ...rest,
+    partner_id: payload.partner_id ?? organizer_id,
+  })
   return data
 }
 
 export async function updateAdminWorkshop(id: string, payload: AdminEventPayload) {
+  const { organizer_id, ...rest } = payload
   const { data } = await apiClient.patch<AdminEvent>(
     `${CRM_ADMIN_WORKSHOPS_ENDPOINT}/${id}`,
-    payload
+    { ...rest, partner_id: payload.partner_id ?? organizer_id }
   )
   return data
 }
@@ -240,14 +250,19 @@ export async function getAdminInstructor(id: string) {
 }
 
 export async function createAdminInstructor(payload: AdminInstructorPayload) {
-  const { data } = await apiClient.post<AdminInstructor>(CRM_ADMIN_INSTRUCTORS_ENDPOINT, payload)
+  const { organizer_id, ...rest } = payload
+  const { data } = await apiClient.post<AdminInstructor>(CRM_ADMIN_INSTRUCTORS_ENDPOINT, {
+    ...rest,
+    partner_id: payload.partner_id ?? organizer_id,
+  })
   return data
 }
 
 export async function updateAdminInstructor(id: string, payload: AdminInstructorPayload) {
+  const { organizer_id, ...rest } = payload
   const { data } = await apiClient.patch<AdminInstructor>(
     `${CRM_ADMIN_INSTRUCTORS_ENDPOINT}/${id}`,
-    payload
+    { ...rest, partner_id: payload.partner_id ?? organizer_id }
   )
   return data
 }
@@ -267,14 +282,19 @@ export async function getAdminLocation(id: string) {
 }
 
 export async function createAdminLocation(payload: AdminLocationPayload) {
-  const { data } = await apiClient.post<AdminLocation>(CRM_ADMIN_LOCATIONS_ENDPOINT, payload)
+  const { organizer_id, ...rest } = payload
+  const { data } = await apiClient.post<AdminLocation>(CRM_ADMIN_LOCATIONS_ENDPOINT, {
+    ...rest,
+    partner_id: payload.partner_id ?? organizer_id,
+  })
   return data
 }
 
 export async function updateAdminLocation(id: string, payload: AdminLocationPayload) {
+  const { organizer_id, ...rest } = payload
   const { data } = await apiClient.patch<AdminLocation>(
     `${CRM_ADMIN_LOCATIONS_ENDPOINT}/${id}`,
-    payload
+    { ...rest, partner_id: payload.partner_id ?? organizer_id }
   )
   return data
 }

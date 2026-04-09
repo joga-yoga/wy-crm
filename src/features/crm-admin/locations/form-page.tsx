@@ -17,7 +17,7 @@ import { Input } from '@/components/ui/input'
 import { createAdminLocation, getAdminLocation, updateAdminLocation } from '@/services/api'
 
 const schema = z.object({
-  organizer_id: z.string().min(1, 'Organizer ID is required'),
+  partner_id: z.string().min(1, 'Partner ID is required'),
   title: z.string(),
   address_line1: z.string(),
   address_line2: z.string(),
@@ -46,7 +46,7 @@ export function LocationFormPage({ mode, locationId }: LocationFormPageProps) {
   const form = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: {
-      organizer_id: '',
+      partner_id: '',
       title: '',
       address_line1: '',
       address_line2: '',
@@ -70,7 +70,7 @@ export function LocationFormPage({ mode, locationId }: LocationFormPageProps) {
   useEffect(() => {
     if (!isEdit || !location) return
     form.reset({
-      organizer_id: location.organizer_id,
+      partner_id: location.partner_id ?? location.organizer_id ?? '',
       title: location.title || '',
       address_line1: location.address_line1 || '',
       address_line2: location.address_line2 || '',
@@ -127,7 +127,7 @@ export function LocationFormPage({ mode, locationId }: LocationFormPageProps) {
             className='space-y-4'
             onSubmit={form.handleSubmit(async (values) => {
               const payload = {
-                organizer_id: values.organizer_id,
+                partner_id: values.partner_id,
                 title: values.title || null,
                 address_line1: values.address_line1 || null,
                 address_line2: values.address_line2 || null,
@@ -151,7 +151,7 @@ export function LocationFormPage({ mode, locationId }: LocationFormPageProps) {
           >
             {(
               [
-                'organizer_id',
+                'partner_id',
                 'title',
                 'address_line1',
                 'address_line2',

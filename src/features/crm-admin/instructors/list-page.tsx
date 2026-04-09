@@ -66,7 +66,7 @@ export function InstructorsListPage() {
             <TableHeader>
               <TableRow>
                 <TableHead>Name</TableHead>
-                <TableHead>Organizer ID</TableHead>
+                <TableHead>Partner ID</TableHead>
                 <TableHead>Bio</TableHead>
                 <TableHead className='w-28'>Actions</TableHead>
               </TableRow>
@@ -86,7 +86,7 @@ export function InstructorsListPage() {
                 data.map((item) => (
                   <TableRow key={item.id}>
                     <TableCell>{item.name}</TableCell>
-                    <TableCell>{item.organizer_id}</TableCell>
+                    <TableCell>{item.partner_id}</TableCell>
                     <TableCell className='max-w-[360px] truncate'>{item.bio || '-'}</TableCell>
                     <TableCell>
                       <div className='flex items-center gap-2'>

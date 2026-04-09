@@ -1,6 +1,7 @@
 export interface AdminEvent {
   id: string
-  organizer_id: string
+  partner_id: string
+  organizer_id?: string
   location_id: string | null
   details_type: 'retreat' | 'workshop' | null
   title: string
@@ -18,6 +19,7 @@ export interface AdminEvent {
 
 export interface AdminEventPayload {
   organizer_id?: string
+  partner_id?: string
   location_id?: string | null
   title?: string
   slug?: string | null
@@ -33,7 +35,8 @@ export interface AdminEventPayload {
 
 export interface AdminInstructor {
   id: string
-  organizer_id: string
+  partner_id: string
+  organizer_id?: string
   name: string
   bio: string | null
   image_id: string | null
@@ -43,6 +46,7 @@ export interface AdminInstructor {
 
 export interface AdminInstructorPayload {
   organizer_id?: string
+  partner_id?: string
   name?: string
   bio?: string | null
   image_id?: string | null
@@ -50,7 +54,8 @@ export interface AdminInstructorPayload {
 
 export interface AdminLocation {
   id: string
-  organizer_id: string
+  partner_id: string
+  organizer_id?: string
   title: string | null
   address_line1: string | null
   address_line2: string | null
@@ -68,6 +73,7 @@ export interface AdminLocation {
 
 export interface AdminLocationPayload {
   organizer_id?: string
+  partner_id?: string
   title?: string | null
   address_line1?: string | null
   address_line2?: string | null
@@ -84,7 +90,8 @@ export interface AdminLocationPayload {
 export interface AdminOrder {
   id: string
   event_id: string
-  organizer_id: string
+  partner_id: string
+  organizer_id?: string
   email: string
   customer_name: string | null
   preferred_contact: string | null

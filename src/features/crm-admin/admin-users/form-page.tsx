@@ -20,6 +20,8 @@ import { createAdminUser, getAdminUser, updateAdminUser } from '@/services/api'
 const schema = z.object({
   email: z.email({ error: 'Invalid email' }),
   password: z.string(),
+  phone_number: z.string(),
+  phone_verified: z.boolean(),
   is_active: z.boolean(),
   is_verified: z.boolean(),
 })
@@ -41,6 +43,8 @@ export function AdminUserFormPage({ mode, userId }: AdminUserFormPageProps) {
     defaultValues: {
       email: '',
       password: '',
+      phone_number: '',
+      phone_verified: false,
       is_active: true,
       is_verified: false,
     },
@@ -57,6 +61,8 @@ export function AdminUserFormPage({ mode, userId }: AdminUserFormPageProps) {
     form.reset({
       email: adminUser.email,
       password: '',
+      phone_number: adminUser.phone_number || '',
+      phone_verified: adminUser.phone_verified,
       is_active: adminUser.is_active,
       is_verified: adminUser.is_verified,
     })
@@ -106,6 +112,8 @@ export function AdminUserFormPage({ mode, userId }: AdminUserFormPageProps) {
                   id: userId as string,
                   payload: {
                     email: values.email,
+                    phone_number: values.phone_number || null,
+                    phone_verified: values.phone_verified,
                     is_active: values.is_active,
                     is_verified: values.is_verified,
                     ...(values.password ? { password: values.password } : {}),
@@ -146,6 +154,33 @@ export function AdminUserFormPage({ mode, userId }: AdminUserFormPageProps) {
                     <Input {...field} type='password' />
                   </FormControl>
                   <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name='phone_number'
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Phone number</FormLabel>
+                  <FormControl>
+                    <Input {...field} type='tel' autoComplete='tel' />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name='phone_verified'
+              render={({ field }) => (
+                <FormItem className='flex items-center justify-between rounded-md border p-3'>
+                  <FormLabel>Phone verified</FormLabel>
+                  <FormControl>
+                    <Switch checked={field.value} onCheckedChange={field.onChange} />
+                  </FormControl>
                 </FormItem>
               )}
             />

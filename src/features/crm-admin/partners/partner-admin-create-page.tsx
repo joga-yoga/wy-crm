@@ -14,7 +14,7 @@ import { Button } from '@/components/ui/button'
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
-import { createAdminOrganizerAsAdmin } from '@/services/api'
+import { createAdminPartnerAsAdmin } from '@/services/api'
 
 const schema = z.object({
   email: z.email('Valid email is required'),
@@ -26,7 +26,7 @@ const schema = z.object({
 
 type Values = z.infer<typeof schema>
 
-export function OrganizerAdminCreatePage() {
+export function PartnerAdminCreatePage() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
 
@@ -42,11 +42,11 @@ export function OrganizerAdminCreatePage() {
   })
 
   const createMutation = useMutation({
-    mutationFn: createAdminOrganizerAsAdmin,
+    mutationFn: createAdminPartnerAsAdmin,
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['admin-organizers'] })
-      toast.success('Organizer admin account created')
-      navigate({ to: '/organizers' })
+      await queryClient.invalidateQueries({ queryKey: ['admin-partners'] })
+      toast.success('Partner admin account created')
+      navigate({ to: '/partners' })
     },
   })
 
@@ -63,9 +63,9 @@ export function OrganizerAdminCreatePage() {
 
       <Main className='max-w-2xl'>
         <div className='mb-4'>
-          <h2 className='text-2xl font-bold tracking-tight'>Add Organizer as Admin</h2>
+          <h2 className='text-2xl font-bold tracking-tight'>Add Partner as Admin</h2>
           <p className='text-muted-foreground'>
-            Creates a verified user and organizer profile with phone already verified.
+            Creates a verified user and partner profile with phone already verified.
           </p>
         </div>
 
@@ -153,7 +153,7 @@ export function OrganizerAdminCreatePage() {
             />
 
             <div className='flex gap-2'>
-              <Button type='button' variant='outline' onClick={() => navigate({ to: '/organizers' })}>
+              <Button type='button' variant='outline' onClick={() => navigate({ to: '/partners' })}>
                 Cancel
               </Button>
               <Button type='submit' disabled={createMutation.isPending}>

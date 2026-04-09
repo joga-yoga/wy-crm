@@ -17,7 +17,7 @@ import { Input } from '@/components/ui/input'
 import { createAdminInstructor, getAdminInstructor, updateAdminInstructor } from '@/services/api'
 
 const schema = z.object({
-  organizer_id: z.string().min(1, 'Organizer ID is required'),
+  partner_id: z.string().min(1, 'Partner ID is required'),
   name: z.string().min(1, 'Name is required'),
   bio: z.string(),
   image_id: z.string(),
@@ -38,7 +38,7 @@ export function InstructorFormPage({ mode, instructorId }: InstructorFormPagePro
   const form = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: {
-      organizer_id: '',
+      partner_id: '',
       name: '',
       bio: '',
       image_id: '',
@@ -54,7 +54,7 @@ export function InstructorFormPage({ mode, instructorId }: InstructorFormPagePro
   useEffect(() => {
     if (!isEdit || !instructor) return
     form.reset({
-      organizer_id: instructor.organizer_id,
+      partner_id: instructor.partner_id ?? instructor.organizer_id ?? '',
       name: instructor.name,
       bio: instructor.bio || '',
       image_id: instructor.image_id || '',
@@ -103,7 +103,7 @@ export function InstructorFormPage({ mode, instructorId }: InstructorFormPagePro
             className='space-y-4'
             onSubmit={form.handleSubmit(async (values) => {
               const payload = {
-                organizer_id: values.organizer_id,
+                partner_id: values.partner_id,
                 name: values.name,
                 bio: values.bio || null,
                 image_id: values.image_id || null,
@@ -117,7 +117,7 @@ export function InstructorFormPage({ mode, instructorId }: InstructorFormPagePro
               await createMutation.mutateAsync(payload)
             })}
           >
-            {(['organizer_id', 'name', 'bio', 'image_id'] as const).map((fieldName) => (
+            {(['partner_id', 'name', 'bio', 'image_id'] as const).map((fieldName) => (
               <FormField
                 key={fieldName}
                 control={form.control}

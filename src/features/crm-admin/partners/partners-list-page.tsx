@@ -14,22 +14,22 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { deleteAdminOrganizer, getAdminOrganizers } from '@/services/api'
-import { type AdminOrganizer } from '@/types/admin-organizer'
+import { deleteAdminPartner, getAdminPartners } from '@/services/api'
+import { type AdminPartner } from '@/types/admin-partner'
 
-const QUERY_KEY = ['admin-organizers'] as const
+const QUERY_KEY = ['admin-partners'] as const
 
-export function OrganizersListPage() {
+export function PartnersListPage() {
   const queryClient = useQueryClient()
-  const [toDelete, setToDelete] = useState<AdminOrganizer | null>(null)
+  const [toDelete, setToDelete] = useState<AdminPartner | null>(null)
 
-  const { data = [], isLoading, isFetching } = useQuery({ queryKey: QUERY_KEY, queryFn: getAdminOrganizers })
+  const { data = [], isLoading, isFetching } = useQuery({ queryKey: QUERY_KEY, queryFn: getAdminPartners })
 
   const deleteMutation = useMutation({
-    mutationFn: deleteAdminOrganizer,
+    mutationFn: deleteAdminPartner,
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: QUERY_KEY })
-      toast.success('Organizer deleted')
+      toast.success('Partner deleted')
       setToDelete(null)
     },
   })
@@ -48,16 +48,16 @@ export function OrganizersListPage() {
       <Main className='flex flex-1 flex-col gap-4 sm:gap-6'>
         <div className='flex flex-wrap items-end justify-between gap-2'>
           <div>
-            <h2 className='text-2xl font-bold tracking-tight'>Organizers</h2>
-            <p className='text-muted-foreground'>SUPERADMIN CRUD for organizers.</p>
+            <h2 className='text-2xl font-bold tracking-tight'>Partners</h2>
+            <p className='text-muted-foreground'>SUPERADMIN CRUD for partners.</p>
           </div>
           <div className='flex flex-wrap gap-2'>
             <Button asChild variant='outline'>
-              <Link to='/organizers/new-as-admin'>Add Organizer as Admin</Link>
+              <Link to='/partners/new-as-admin'>Add Partner as Admin</Link>
             </Button>
             <Button asChild className='space-x-1'>
-              <Link to='/organizers/new'>
-                <span>Add Organizer</span>
+              <Link to='/partners/new'>
+                <span>Add Partner</span>
                 <Plus size={18} />
               </Link>
             </Button>
@@ -100,7 +100,7 @@ export function OrganizersListPage() {
                     <TableCell>
                       <div className='flex items-center gap-2'>
                         <Button size='icon' variant='outline' asChild>
-                          <Link to='/organizers/$organizerId/edit' params={{ organizerId: item.id }}>
+                          <Link to='/partners/$partnerId/edit' params={{ partnerId: item.id }}>
                             <Pencil size={16} />
                           </Link>
                         </Button>
@@ -118,7 +118,7 @@ export function OrganizersListPage() {
               ) : (
                 <TableRow>
                   <TableCell colSpan={5} className='h-24 text-center'>
-                    No organizers found.
+                    No partners found.
                   </TableCell>
                 </TableRow>
               )}
@@ -132,8 +132,8 @@ export function OrganizersListPage() {
         onOpenChange={(open) => {
           if (!open) setToDelete(null)
         }}
-        title='Delete Organizer'
-        desc={toDelete ? `Delete ${toDelete.name || toDelete.id}?` : 'Delete organizer?'}
+        title='Delete Partner'
+        desc={toDelete ? `Delete ${toDelete.name || toDelete.id}?` : 'Delete partner?'}
         destructive
         confirmText='Delete'
         isLoading={deleteMutation.isPending}

@@ -1,6 +1,8 @@
 export interface AdminUser {
   id: string
   email: string
+  phone_number: string | null
+  phone_verified: boolean
   is_active: boolean
   is_verified: boolean
   created_by_admin: boolean
@@ -10,6 +12,8 @@ export interface AdminUser {
 
 export interface AdminUserPayload {
   email: string
+  phone_number?: string | null
+  phone_verified?: boolean
   password?: string
   is_active?: boolean
   is_verified?: boolean

@@ -66,7 +66,7 @@ export function LocationsListPage() {
             <TableHeader>
               <TableRow>
                 <TableHead>Title</TableHead>
-                <TableHead>Organizer ID</TableHead>
+                <TableHead>Partner ID</TableHead>
                 <TableHead>City</TableHead>
                 <TableHead>Country</TableHead>
                 <TableHead className='w-28'>Actions</TableHead>
@@ -87,7 +87,7 @@ export function LocationsListPage() {
                 data.map((item) => (
                   <TableRow key={item.id}>
                     <TableCell>{item.title || '-'}</TableCell>
-                    <TableCell>{item.organizer_id}</TableCell>
+                    <TableCell>{item.partner_id}</TableCell>
                     <TableCell>{item.city || '-'}</TableCell>
                     <TableCell>{item.country || '-'}</TableCell>
                     <TableCell>

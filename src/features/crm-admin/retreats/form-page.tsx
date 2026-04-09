@@ -18,7 +18,7 @@ import { Switch } from '@/components/ui/switch'
 import { createAdminRetreat, getAdminRetreat, updateAdminRetreat } from '@/services/api'
 
 const schema = z.object({
-  organizer_id: z.string().min(1, 'Organizer ID is required'),
+  partner_id: z.string().min(1, 'Partner ID is required'),
   title: z.string().min(1, 'Title is required'),
   description: z.string(),
   is_public: z.boolean(),
@@ -42,7 +42,7 @@ export function RetreatFormPage({ mode, eventId }: RetreatFormPageProps) {
   const form = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: {
-      organizer_id: '',
+      partner_id: '',
       title: '',
       description: '',
       is_public: false,
@@ -61,7 +61,7 @@ export function RetreatFormPage({ mode, eventId }: RetreatFormPageProps) {
   useEffect(() => {
     if (!isEdit || !retreat) return
     form.reset({
-      organizer_id: retreat.organizer_id,
+      partner_id: retreat.partner_id ?? retreat.organizer_id ?? '',
       title: retreat.title,
       description: retreat.description ?? '',
       is_public: retreat.is_public,
@@ -113,7 +113,7 @@ export function RetreatFormPage({ mode, eventId }: RetreatFormPageProps) {
             className='space-y-4'
             onSubmit={form.handleSubmit(async (values) => {
               const payload = {
-                organizer_id: values.organizer_id,
+                partner_id: values.partner_id,
                 title: values.title,
                 description: values.description || null,
                 is_public: values.is_public,
@@ -129,7 +129,7 @@ export function RetreatFormPage({ mode, eventId }: RetreatFormPageProps) {
               await createMutation.mutateAsync(payload)
             })}
           >
-            {['organizer_id', 'title', 'description', 'price', 'currency', 'language'].map((field) => (
+            {['partner_id', 'title', 'description', 'price', 'currency', 'language'].map((field) => (
               <FormField
                 key={field}
                 control={form.control}

@@ -67,7 +67,7 @@ export function RetreatsListPage() {
             <TableHeader>
               <TableRow>
                 <TableHead>Title</TableHead>
-                <TableHead>Organizer ID</TableHead>
+                <TableHead>Partner ID</TableHead>
                 <TableHead>Public</TableHead>
                 <TableHead>Price</TableHead>
                 <TableHead className='w-28'>Actions</TableHead>
@@ -88,7 +88,7 @@ export function RetreatsListPage() {
                 data.map((item) => (
                   <TableRow key={item.id}>
                     <TableCell>{item.title}</TableCell>
-                    <TableCell>{item.organizer_id}</TableCell>
+                    <TableCell>{item.partner_id}</TableCell>
                     <TableCell>
                       <Badge variant={item.is_public ? 'default' : 'secondary'}>
                         {item.is_public ? 'Public' : 'Private'}

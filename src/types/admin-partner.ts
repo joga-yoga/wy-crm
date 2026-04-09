@@ -1,4 +1,4 @@
-export interface AdminOrganizer {
+export interface AdminPartner {
   id: string
   user_id: string
   name: string | null
@@ -11,17 +11,15 @@ export interface AdminOrganizer {
   updated_at: string
 }
 
-export interface AdminOrganizerPayload {
+export interface AdminPartnerPayload {
   user_id: string
   name?: string | null
   description?: string | null
   image_id?: string | null
-  phone_number?: string | null
-  phone_verified?: boolean
   google_place_id?: string | null
 }
 
-export interface AdminOrganizerCreateAsAdminPayload {
+export interface AdminPartnerCreateAsAdminPayload {
   email: string
   password: string
   phone_number: string

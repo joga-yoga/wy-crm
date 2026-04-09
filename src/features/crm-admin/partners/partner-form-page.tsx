@@ -19,10 +19,10 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import {
-  createAdminOrganizer,
-  getAdminOrganizer,
+  createAdminPartner,
+  getAdminPartner,
   getAdminUser,
-  updateAdminOrganizer,
+  updateAdminPartner,
   updateAdminUser,
 } from '@/services/api'
 
@@ -39,12 +39,12 @@ type Values = {
   is_verified: boolean
 }
 
-type OrganizerFormPageProps = {
+type PartnerFormPageProps = {
   mode: 'create' | 'edit'
-  organizerId?: string
+  partnerId?: string
 }
 
-export function OrganizerFormPage({ mode, organizerId }: OrganizerFormPageProps) {
+export function PartnerFormPage({ mode, partnerId }: PartnerFormPageProps) {
   const isEdit = mode === 'edit'
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -98,45 +98,45 @@ export function OrganizerFormPage({ mode, organizerId }: OrganizerFormPageProps)
     },
   })
 
-  const { data: organizer } = useQuery({
-    queryKey: ['admin-organizer', organizerId],
-    queryFn: () => getAdminOrganizer(organizerId as string),
-    enabled: isEdit && Boolean(organizerId),
+  const { data: partner } = useQuery({
+    queryKey: ['admin-partner', partnerId],
+    queryFn: () => getAdminPartner(partnerId as string),
+    enabled: isEdit && Boolean(partnerId),
   })
 
   const { data: adminUser } = useQuery({
-    queryKey: ['admin-user', organizer?.user_id],
-    queryFn: () => getAdminUser(organizer?.user_id as string),
-    enabled: isEdit && Boolean(organizer?.user_id),
+    queryKey: ['admin-user', partner?.user_id],
+    queryFn: () => getAdminUser(partner?.user_id as string),
+    enabled: isEdit && Boolean(partner?.user_id),
   })
 
   useEffect(() => {
-    if (!isEdit || !organizer || !adminUser) return
+    if (!isEdit || !partner || !adminUser) return
     form.reset({
-      user_id: organizer.user_id,
-      name: organizer.name || '',
-      description: organizer.description || '',
-      phone_number: organizer.phone_number || '',
-      google_place_id: organizer.google_place_id || '',
-      phone_verified: organizer.phone_verified,
+      user_id: partner.user_id,
+      name: partner.name || '',
+      description: partner.description || '',
+      phone_number: adminUser.phone_number || partner.phone_number || '',
+      google_place_id: partner.google_place_id || '',
+      phone_verified: adminUser.phone_verified,
       email: adminUser.email,
       password: '',
       is_active: adminUser.is_active,
       is_verified: adminUser.is_verified,
     })
-  }, [adminUser, form, isEdit, organizer])
+  }, [adminUser, form, isEdit, partner])
 
   const createMutation = useMutation({
-    mutationFn: createAdminOrganizer,
+    mutationFn: createAdminPartner,
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['admin-organizers'] })
-      toast.success('Organizer created')
-      navigate({ to: '/organizers' })
+      await queryClient.invalidateQueries({ queryKey: ['admin-partners'] })
+      toast.success('Partner created')
+      navigate({ to: '/partners' })
     },
   })
 
   const updateMutation = useMutation({
-    mutationFn: ({ id, payload }: { id: string; payload: Record<string, unknown> }) => updateAdminOrganizer(id, payload),
+    mutationFn: ({ id, payload }: { id: string; payload: Record<string, unknown> }) => updateAdminPartner(id, payload),
   })
 
   const updateUserMutation = useMutation({
@@ -149,7 +149,7 @@ export function OrganizerFormPage({ mode, organizerId }: OrganizerFormPageProps)
       return error.response?.data?.detail ?? error.response?.data?.title ?? error.message
     }
 
-    return 'Organizer details failed to save'
+    return 'Partner details failed to save'
   }
 
   return (
@@ -166,10 +166,10 @@ export function OrganizerFormPage({ mode, organizerId }: OrganizerFormPageProps)
       <Main className='max-w-2xl'>
         <div className='mb-4'>
           <h2 className='text-2xl font-bold tracking-tight'>
-            {isEdit ? 'Edit Organizer' : 'Create Organizer'}
+            {isEdit ? 'Edit Partner' : 'Create Partner'}
           </h2>
           {isEdit ? (
-            <p className='text-muted-foreground'>Update the organizer profile and linked user account.</p>
+            <p className='text-muted-foreground'>Update the partner profile and linked user account.</p>
           ) : null}
         </div>
 
@@ -177,13 +177,11 @@ export function OrganizerFormPage({ mode, organizerId }: OrganizerFormPageProps)
           <form
             className='space-y-4'
             onSubmit={form.handleSubmit(async (values) => {
-              const organizerPayload = {
+              const partnerPayload = {
                 user_id: values.user_id,
                 name: values.name || null,
                 description: values.description || null,
-                phone_number: values.phone_number || null,
                 google_place_id: values.google_place_id || null,
-                phone_verified: values.phone_verified,
               }
 
               if (isEdit) {
@@ -192,6 +190,8 @@ export function OrganizerFormPage({ mode, organizerId }: OrganizerFormPageProps)
                     id: values.user_id,
                     payload: {
                       email: values.email,
+                      phone_number: values.phone_number || null,
+                      phone_verified: values.phone_verified,
                       is_active: values.is_active,
                       is_verified: values.is_verified,
                       ...(values.password ? { password: values.password } : {}),
@@ -203,27 +203,42 @@ export function OrganizerFormPage({ mode, organizerId }: OrganizerFormPageProps)
                 }
 
                 try {
-                  await updateMutation.mutateAsync({ id: organizerId as string, payload: organizerPayload })
+                  await updateMutation.mutateAsync({ id: partnerId as string, payload: partnerPayload })
                   await Promise.all([
-                    queryClient.invalidateQueries({ queryKey: ['admin-organizers'] }),
+                    queryClient.invalidateQueries({ queryKey: ['admin-partners'] }),
                     queryClient.invalidateQueries({ queryKey: ['admin-user', values.user_id] }),
                   ])
-                  toast.success('Organizer updated')
-                  navigate({ to: '/organizers' })
+                  toast.success('Partner updated')
+                  navigate({ to: '/partners' })
                 } catch (error) {
                   toast.error(`Account updated, but ${getErrorMessage(error)}`)
                 }
                 return
               }
 
-              await createMutation.mutateAsync(organizerPayload)
+              if (values.phone_number || values.phone_verified) {
+                try {
+                  await updateUserMutation.mutateAsync({
+                    id: values.user_id,
+                    payload: {
+                      phone_number: values.phone_number || null,
+                      phone_verified: values.phone_verified,
+                    },
+                  })
+                } catch (error) {
+                  handleServerError(error)
+                  return
+                }
+              }
+
+              await createMutation.mutateAsync(partnerPayload)
             })}
           >
             {isEdit ? (
               <Card>
                 <CardHeader>
                   <CardTitle>Account</CardTitle>
-                  <CardDescription>Edit the linked user account for this organizer.</CardDescription>
+                  <CardDescription>Edit the linked user account for this partner.</CardDescription>
                 </CardHeader>
                 <CardContent className='space-y-4'>
                   <FormField
@@ -236,6 +251,33 @@ export function OrganizerFormPage({ mode, organizerId }: OrganizerFormPageProps)
                           <Input {...field} type='email' autoComplete='email' />
                         </FormControl>
                         <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name='phone_number'
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Phone number</FormLabel>
+                        <FormControl>
+                          <Input {...field} value={field.value} autoComplete='tel' />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name='phone_verified'
+                    render={({ field }) => (
+                      <FormItem className='flex items-center justify-between rounded-md border p-3'>
+                        <FormLabel>Phone verified</FormLabel>
+                        <FormControl>
+                          <Switch checked={field.value} onCheckedChange={field.onChange} />
+                        </FormControl>
                       </FormItem>
                     )}
                   />
@@ -285,13 +327,13 @@ export function OrganizerFormPage({ mode, organizerId }: OrganizerFormPageProps)
 
             <Card>
               <CardHeader>
-                <CardTitle>Organizer</CardTitle>
+                <CardTitle>Partner</CardTitle>
                 <CardDescription>
-                  {isEdit ? 'Update organizer-specific profile details.' : 'Create a new organizer profile.'}
+                  {isEdit ? 'Update partner-specific profile details.' : 'Create a new partner profile.'}
                 </CardDescription>
               </CardHeader>
               <CardContent className='space-y-4'>
-                {(['user_id', 'name', 'description', 'phone_number', 'google_place_id'] as const).map(
+                {(['user_id', 'name', 'description', 'google_place_id'] as const).map(
                   (fieldName) => (
                     <FormField
                       key={fieldName}
@@ -310,23 +352,11 @@ export function OrganizerFormPage({ mode, organizerId }: OrganizerFormPageProps)
                   )
                 )}
 
-                <FormField
-                  control={form.control}
-                  name='phone_verified'
-                  render={({ field }) => (
-                    <FormItem className='flex items-center justify-between rounded-md border p-3'>
-                      <FormLabel>Phone Verified</FormLabel>
-                      <FormControl>
-                        <Switch checked={field.value} onCheckedChange={field.onChange} />
-                      </FormControl>
-                    </FormItem>
-                  )}
-                />
               </CardContent>
             </Card>
 
             <div className='flex gap-2'>
-              <Button type='button' variant='outline' onClick={() => navigate({ to: '/organizers' })}>
+              <Button type='button' variant='outline' onClick={() => navigate({ to: '/partners' })}>
                 Cancel
               </Button>
               <Button
