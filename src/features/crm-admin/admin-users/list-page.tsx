@@ -15,7 +15,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { deleteAdminUser, getAdminUsers } from '@/services/api'
+import { deleteAdminUser, getAdminUsers, getCRMUsers } from '@/services/api'
 import { type AdminUser } from '@/types/admin-user'
 
 const QUERY_KEY = ['admin-users'] as const
@@ -26,6 +26,9 @@ export function AdminUsersListPage() {
   const [toDelete, setToDelete] = useState<AdminUser | null>(null)
 
   const { data = [], isLoading, isFetching } = useQuery({ queryKey: QUERY_KEY, queryFn: getAdminUsers })
+  const { data: crmUsers = [] } = useQuery({ queryKey: ['crm-users'], queryFn: getCRMUsers })
+
+  const crmUserById = new Map(crmUsers.map((crmUser) => [crmUser.id, crmUser]))
 
   const deleteMutation = useMutation({
     mutationFn: deleteAdminUser,
@@ -66,7 +69,7 @@ export function AdminUsersListPage() {
             <TableHeader>
               <TableRow>
                 <TableHead>Email</TableHead>
-                <TableHead>Admin Created</TableHead>
+                <TableHead>Managed by</TableHead>
                 <TableHead>Active</TableHead>
                 <TableHead>Verified</TableHead>
                 <TableHead className='w-28'>Actions</TableHead>
@@ -76,7 +79,7 @@ export function AdminUsersListPage() {
               {isLoading || isFetching ? (
                 Array.from({ length: 5 }).map((_, idx) => (
                   <TableRow key={idx}>
-                    {Array.from({ length: 5 }).map((__, cidx) => (
+                    {Array.from({ length: 6 }).map((__, cidx) => (
                       <TableCell key={cidx}>
                         <Skeleton className='h-5 w-full max-w-[220px]' />
                       </TableCell>
@@ -84,17 +87,20 @@ export function AdminUsersListPage() {
                   </TableRow>
                 ))
               ) : data.length ? (
-                data.map((item) => (
+                data.map((item) => {
+                  const manager = item.managed_by_crm_user_id
+                    ? crmUserById.get(item.managed_by_crm_user_id) || null
+                    : null
+
+                  return (
                   <TableRow
                     key={item.id}
                     className='cursor-pointer'
                     onClick={() => navigate({ to: '/admin-users/$userId/edit', params: { userId: item.id } })}
                   >
                     <TableCell>{item.email}</TableCell>
-                    <TableCell onClick={(event) => event.stopPropagation()}>
-                      <Badge variant={item.created_by_admin ? 'default' : 'secondary'}>
-                        {item.created_by_admin ? 'Yes' : 'No'}
-                      </Badge>
+                    <TableCell>
+                      {manager ? `${manager.full_name} (${manager.email})` : '-'}
                     </TableCell>
                     <TableCell>
                       <Badge variant={item.is_active ? 'default' : 'secondary'}>
@@ -130,10 +136,11 @@ export function AdminUsersListPage() {
                       </div>
                     </TableCell>
                   </TableRow>
-                ))
+                  )
+                })
               ) : (
                 <TableRow>
-                  <TableCell colSpan={5} className='h-24 text-center'>
+                  <TableCell colSpan={6} className='h-24 text-center'>
                     No users found.
                   </TableCell>
                 </TableRow>

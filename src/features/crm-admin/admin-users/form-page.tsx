@@ -15,8 +15,9 @@ import { ThemeSwitch } from '@/components/theme-switch'
 import { Button } from '@/components/ui/button'
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
-import { createAdminUser, getAdminUser, updateAdminUser } from '@/services/api'
+import { createAdminUser, getAdminUser, getCRMUsers, updateAdminUser } from '@/services/api'
 
 const schema = z.object({
   email: z.email({ error: 'Invalid email' }),
@@ -25,6 +26,7 @@ const schema = z.object({
   phone_verified: z.boolean(),
   is_active: z.boolean(),
   is_verified: z.boolean(),
+  managed_by_crm_user_id: z.string(),
 })
 
 type Values = z.infer<typeof schema>
@@ -48,6 +50,7 @@ export function AdminUserFormPage({ mode, userId }: AdminUserFormPageProps) {
       phone_verified: false,
       is_active: true,
       is_verified: false,
+      managed_by_crm_user_id: '',
     },
   })
 
@@ -55,6 +58,10 @@ export function AdminUserFormPage({ mode, userId }: AdminUserFormPageProps) {
     queryKey: ['admin-user', userId],
     queryFn: () => getAdminUser(userId as string),
     enabled: isEdit && Boolean(userId),
+  })
+  const { data: crmUsers = [] } = useQuery({
+    queryKey: ['crm-users'],
+    queryFn: getCRMUsers,
   })
 
   useEffect(() => {
@@ -66,6 +73,7 @@ export function AdminUserFormPage({ mode, userId }: AdminUserFormPageProps) {
       phone_verified: adminUser.phone_verified,
       is_active: adminUser.is_active,
       is_verified: adminUser.is_verified,
+      managed_by_crm_user_id: adminUser.managed_by_crm_user_id || '',
     })
   }, [adminUser, form, isEdit])
 
@@ -118,6 +126,7 @@ export function AdminUserFormPage({ mode, userId }: AdminUserFormPageProps) {
                     phone_verified: values.phone_verified,
                     is_active: values.is_active,
                     is_verified: values.is_verified,
+                    managed_by_crm_user_id: values.managed_by_crm_user_id || null,
                     ...(values.password ? { password: values.password } : {}),
                   },
                 })
@@ -168,6 +177,32 @@ export function AdminUserFormPage({ mode, userId }: AdminUserFormPageProps) {
                   <FormLabel>Phone number</FormLabel>
                   <FormControl>
                     <Input {...field} type='tel' autoComplete='tel' />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name='managed_by_crm_user_id'
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Managed by CRM user</FormLabel>
+                  <FormControl>
+                    <Select value={field.value || '__none__'} onValueChange={(value) => field.onChange(value === '__none__' ? '' : value)}>
+                      <SelectTrigger>
+                        <SelectValue placeholder='Select CRM manager' />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value='__none__'>Unassigned</SelectItem>
+                        {crmUsers.map((crmUser) => (
+                          <SelectItem key={crmUser.id} value={crmUser.id}>
+                            {crmUser.full_name} ({crmUser.email})
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </FormControl>
                   <FormMessage />
                 </FormItem>
