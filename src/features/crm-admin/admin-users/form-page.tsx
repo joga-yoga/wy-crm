@@ -9,15 +9,15 @@ import { ConfigDrawer } from '@/components/config-drawer'
 import { EntityJsonModal } from '@/components/entity-json-modal'
 import { Header } from '@/components/layout/header'
 import { Main } from '@/components/layout/main'
+import { ManagedByCrmUserField } from '@/components/managed-by-crm-user-field'
 import { ProfileDropdown } from '@/components/profile-dropdown'
 import { Search } from '@/components/search'
 import { ThemeSwitch } from '@/components/theme-switch'
 import { Button } from '@/components/ui/button'
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
-import { createAdminUser, getAdminUser, getCRMUsers, updateAdminUser } from '@/services/api'
+import { createAdminUser, getAdminUser, updateAdminUser } from '@/services/api'
 
 const schema = z.object({
   email: z.email({ error: 'Invalid email' }),
@@ -59,11 +59,6 @@ export function AdminUserFormPage({ mode, userId }: AdminUserFormPageProps) {
     queryFn: () => getAdminUser(userId as string),
     enabled: isEdit && Boolean(userId),
   })
-  const { data: crmUsers = [] } = useQuery({
-    queryKey: ['crm-users'],
-    queryFn: getCRMUsers,
-  })
-
   useEffect(() => {
     if (!isEdit || !adminUser) return
     form.reset({
@@ -143,6 +138,20 @@ export function AdminUserFormPage({ mode, userId }: AdminUserFormPageProps) {
           >
             <FormField
               control={form.control}
+              name='managed_by_crm_user_id'
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Managed by CRM user</FormLabel>
+                  <FormControl>
+                    <ManagedByCrmUserField value={field.value} onChange={field.onChange} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
               name='email'
               render={({ field }) => (
                 <FormItem>
@@ -177,32 +186,6 @@ export function AdminUserFormPage({ mode, userId }: AdminUserFormPageProps) {
                   <FormLabel>Phone number</FormLabel>
                   <FormControl>
                     <Input {...field} type='tel' autoComplete='tel' />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            <FormField
-              control={form.control}
-              name='managed_by_crm_user_id'
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Managed by CRM user</FormLabel>
-                  <FormControl>
-                    <Select value={field.value || '__none__'} onValueChange={(value) => field.onChange(value === '__none__' ? '' : value)}>
-                      <SelectTrigger>
-                        <SelectValue placeholder='Select CRM manager' />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value='__none__'>Unassigned</SelectItem>
-                        {crmUsers.map((crmUser) => (
-                          <SelectItem key={crmUser.id} value={crmUser.id}>
-                            {crmUser.full_name} ({crmUser.email})
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
                   </FormControl>
                   <FormMessage />
                 </FormItem>

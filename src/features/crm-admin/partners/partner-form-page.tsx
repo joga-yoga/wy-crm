@@ -7,10 +7,12 @@ import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { toast } from 'sonner'
 import { ConfigDrawer } from '@/components/config-drawer'
+import { EntityReferenceField } from '@/components/entity-reference-field'
 import { EntityJsonModal } from '@/components/entity-json-modal'
 import { Header } from '@/components/layout/header'
 import { Main } from '@/components/layout/main'
 import { handleServerError } from '@/lib/handle-server-error'
+import { ManagedByCrmUserField } from '@/components/managed-by-crm-user-field'
 import { ProfileDropdown } from '@/components/profile-dropdown'
 import { Search } from '@/components/search'
 import { ThemeSwitch } from '@/components/theme-switch'
@@ -38,6 +40,7 @@ type Values = {
   password: string
   is_active: boolean
   is_verified: boolean
+  managed_by_crm_user_id: string
 }
 
 type PartnerFormPageProps = {
@@ -61,6 +64,7 @@ export function PartnerFormPage({ mode, partnerId }: PartnerFormPageProps) {
       password: z.string(),
       is_active: z.boolean(),
       is_verified: z.boolean(),
+      managed_by_crm_user_id: z.string(),
     })
     .superRefine((values, ctx) => {
       if (!isEdit) return
@@ -96,6 +100,7 @@ export function PartnerFormPage({ mode, partnerId }: PartnerFormPageProps) {
       password: '',
       is_active: true,
       is_verified: false,
+      managed_by_crm_user_id: '',
     },
   })
 
@@ -124,6 +129,7 @@ export function PartnerFormPage({ mode, partnerId }: PartnerFormPageProps) {
       password: '',
       is_active: adminUser.is_active,
       is_verified: adminUser.is_verified,
+      managed_by_crm_user_id: adminUser.managed_by_crm_user_id || '',
     })
   }, [adminUser, form, isEdit, partner])
 
@@ -196,6 +202,7 @@ export function PartnerFormPage({ mode, partnerId }: PartnerFormPageProps) {
                       phone_verified: values.phone_verified,
                       is_active: values.is_active,
                       is_verified: values.is_verified,
+                      managed_by_crm_user_id: values.managed_by_crm_user_id || null,
                       ...(values.password ? { password: values.password } : {}),
                     },
                   })
@@ -243,6 +250,20 @@ export function PartnerFormPage({ mode, partnerId }: PartnerFormPageProps) {
                   <CardDescription>Edit the linked user account for this partner.</CardDescription>
                 </CardHeader>
                 <CardContent className='space-y-4'>
+                  <FormField
+                    control={form.control}
+                    name='managed_by_crm_user_id'
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Managed by CRM user</FormLabel>
+                        <FormControl>
+                          <ManagedByCrmUserField value={field.value} onChange={field.onChange} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
                   <FormField
                     control={form.control}
                     name='email'
@@ -335,7 +356,26 @@ export function PartnerFormPage({ mode, partnerId }: PartnerFormPageProps) {
                 </CardDescription>
               </CardHeader>
               <CardContent className='space-y-4'>
-                {(['user_id', 'name', 'description', 'google_place_id'] as const).map(
+                <FormField
+                  control={form.control}
+                  name='user_id'
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>user id</FormLabel>
+                      <FormControl>
+                        <EntityReferenceField
+                          value={field.value}
+                          onChange={field.onChange}
+                          entityType='admin-user'
+                          placeholder='Select app user'
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                {(['name', 'description', 'google_place_id'] as const).map(
                   (fieldName) => (
                     <FormField
                       key={fieldName}

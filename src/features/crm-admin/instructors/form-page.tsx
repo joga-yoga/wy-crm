@@ -6,6 +6,7 @@ import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { toast } from 'sonner'
 import { ConfigDrawer } from '@/components/config-drawer'
+import { EntityReferenceField } from '@/components/entity-reference-field'
 import { EntityJsonModal } from '@/components/entity-json-modal'
 import { Header } from '@/components/layout/header'
 import { Main } from '@/components/layout/main'
@@ -119,7 +120,26 @@ export function InstructorFormPage({ mode, instructorId }: InstructorFormPagePro
               await createMutation.mutateAsync(payload)
             })}
           >
-            {(['partner_id', 'name', 'bio', 'image_id'] as const).map((fieldName) => (
+            <FormField
+              control={form.control}
+              name='partner_id'
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>partner id</FormLabel>
+                  <FormControl>
+                    <EntityReferenceField
+                      value={field.value}
+                      onChange={field.onChange}
+                      entityType='partner'
+                      placeholder='Select partner'
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            {(['name', 'bio', 'image_id'] as const).map((fieldName) => (
               <FormField
                 key={fieldName}
                 control={form.control}

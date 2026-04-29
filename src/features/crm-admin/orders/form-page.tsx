@@ -6,6 +6,7 @@ import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { toast } from 'sonner'
 import { ConfigDrawer } from '@/components/config-drawer'
+import { EntityReferenceField } from '@/components/entity-reference-field'
 import { EntityJsonModal } from '@/components/entity-json-modal'
 import { Header } from '@/components/layout/header'
 import { Main } from '@/components/layout/main'
@@ -126,7 +127,27 @@ export function OrderFormPage({ mode, orderId }: OrderFormPageProps) {
               await createMutation.mutateAsync(payload)
             })}
           >
-            {(['event_id', 'email', 'customer_name', 'preferred_contact', 'customer_note'] as const).map(
+            <FormField
+              control={form.control}
+              name='event_id'
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>event id</FormLabel>
+                  <FormControl>
+                    <EntityReferenceField
+                      value={field.value}
+                      onChange={field.onChange}
+                      entityType='event'
+                      placeholder='Select event'
+                      disabled={isEdit}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            {(['email', 'customer_name', 'preferred_contact', 'customer_note'] as const).map(
               (fieldName) => (
                 <FormField
                   key={fieldName}
@@ -136,11 +157,7 @@ export function OrderFormPage({ mode, orderId }: OrderFormPageProps) {
                     <FormItem>
                       <FormLabel>{field.name.replace(/_/g, ' ')}</FormLabel>
                       <FormControl>
-                        <Input
-                          {...field}
-                          value={field.value}
-                          disabled={isEdit && fieldName === 'event_id'}
-                        />
+                        <Input {...field} value={field.value} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
