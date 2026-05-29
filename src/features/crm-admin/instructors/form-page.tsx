@@ -28,6 +28,7 @@ import type { CityItem, CertificateItem, InstructorYogaStyleIn } from '@/types/a
 const schema = z.object({
   partner_id: z.string().min(1, 'Partner ID is required'),
   name: z.string().min(1, 'Name is required'),
+  slug: z.string().optional(),
   description: z.string().optional(),
   short_bio: z.string().max(300, 'Max 300 characters').optional(),
   image_id: z.string().optional(),
@@ -55,6 +56,7 @@ export function InstructorFormPage({ mode, instructorId }: InstructorFormPagePro
     defaultValues: {
       partner_id: '',
       name: '',
+      slug: '',
       description: '',
       short_bio: '',
       image_id: '',
@@ -77,6 +79,7 @@ export function InstructorFormPage({ mode, instructorId }: InstructorFormPagePro
     form.reset({
       partner_id: instructor.partner_id ?? '',
       name: instructor.name,
+      slug: instructor.slug ?? '',
       description: instructor.description ?? '',
       short_bio: instructor.short_bio ?? '',
       image_id: instructor.image_id ?? '',
@@ -138,6 +141,7 @@ export function InstructorFormPage({ mode, instructorId }: InstructorFormPagePro
               const payload = {
                 partner_id: values.partner_id,
                 name: values.name,
+                slug: values.slug?.trim() || null,
                 description: values.description || null,
                 short_bio: values.short_bio || null,
                 image_id: values.image_id || null,
@@ -182,6 +186,20 @@ export function InstructorFormPage({ mode, instructorId }: InstructorFormPagePro
                   <FormLabel>Name</FormLabel>
                   <FormControl>
                     <Input {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name='slug'
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Slug</FormLabel>
+                  <FormControl>
+                    <Input {...field} placeholder='anna-nowak' />
                   </FormControl>
                   <FormMessage />
                 </FormItem>

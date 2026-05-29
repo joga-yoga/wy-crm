@@ -68,6 +68,7 @@ export function InstructorsListPage() {
             <TableHeader>
               <TableRow>
                 <TableHead>Name</TableHead>
+                <TableHead>Slug</TableHead>
                 <TableHead>Partner ID</TableHead>
                 <TableHead>Bio</TableHead>
                 <TableHead className='w-28'>Actions</TableHead>
@@ -77,7 +78,7 @@ export function InstructorsListPage() {
               {isLoading || isFetching ? (
                 Array.from({ length: 5 }).map((_, idx) => (
                   <TableRow key={idx}>
-                    {Array.from({ length: 4 }).map((__, cidx) => (
+                    {Array.from({ length: 5 }).map((__, cidx) => (
                       <TableCell key={cidx}>
                         <Skeleton className='h-5 w-full max-w-[220px]' />
                       </TableCell>
@@ -94,6 +95,7 @@ export function InstructorsListPage() {
                     }
                   >
                     <TableCell>{item.name}</TableCell>
+                    <TableCell>{item.slug || '-'}</TableCell>
                     <TableCell>{item.partner_id}</TableCell>
                     <TableCell className='max-w-[360px] truncate'>{item.description || '-'}</TableCell>
                     <TableCell onClick={(event) => event.stopPropagation()}>
@@ -123,7 +125,7 @@ export function InstructorsListPage() {
                 ))
               ) : (
                 <TableRow>
-                  <TableCell colSpan={4} className='h-24 text-center'>
+                  <TableCell colSpan={5} className='h-24 text-center'>
                     No instructors found.
                   </TableCell>
                 </TableRow>
