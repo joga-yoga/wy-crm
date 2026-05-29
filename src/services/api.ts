@@ -10,6 +10,8 @@ import {
   type AdminOrder,
   type AdminOrderPayload,
   type CRMMe,
+  type CityItem,
+  type YogaStyle,
 } from '@/types/admin-core'
 import {
   type AdminPartnerCreateAsAdminPayload,
@@ -325,4 +327,14 @@ export async function updateAdminOrder(id: string, payload: AdminOrderPayload) {
 
 export async function deleteAdminOrder(id: string) {
   await apiClient.delete(`${CRM_ADMIN_ORDERS_ENDPOINT}/${id}`)
+}
+
+export async function getYogaStyles(): Promise<YogaStyle[]> {
+  const { data } = await apiClient.get<YogaStyle[]>('/yoga-styles')
+  return data
+}
+
+export async function searchPlaces(q: string): Promise<CityItem[]> {
+  const { data } = await apiClient.get<CityItem[]>('/places/search', { params: { q } })
+  return data
 }

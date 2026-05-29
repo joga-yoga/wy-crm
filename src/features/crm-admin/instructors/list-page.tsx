@@ -95,7 +95,7 @@ export function InstructorsListPage() {
                   >
                     <TableCell>{item.name}</TableCell>
                     <TableCell>{item.partner_id}</TableCell>
-                    <TableCell className='max-w-[360px] truncate'>{item.bio || '-'}</TableCell>
+                    <TableCell className='max-w-[360px] truncate'>{item.description || '-'}</TableCell>
                     <TableCell onClick={(event) => event.stopPropagation()}>
                       <div className='flex items-center gap-2' onClick={(event) => event.stopPropagation()}>
                         <Button size='icon' variant='outline' asChild>

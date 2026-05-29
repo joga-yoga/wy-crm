@@ -16,13 +16,26 @@ import { ThemeSwitch } from '@/components/theme-switch'
 import { Button } from '@/components/ui/button'
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
+import { Separator } from '@/components/ui/separator'
 import { createAdminInstructor, getAdminInstructor, updateAdminInstructor } from '@/services/api'
+import { LanguageMultiSelect } from './components/LanguageMultiSelect'
+import { CitySearchField } from './components/CitySearchField'
+import { YogaStyleSelector } from './components/YogaStyleSelector'
+import { CertificatesField } from './components/CertificatesField'
+import type { CityItem, CertificateItem, InstructorYogaStyleIn } from '@/types/admin-core'
 
 const schema = z.object({
   partner_id: z.string().min(1, 'Partner ID is required'),
   name: z.string().min(1, 'Name is required'),
-  bio: z.string(),
-  image_id: z.string(),
+  description: z.string().optional(),
+  short_bio: z.string().max(300, 'Max 300 characters').optional(),
+  image_id: z.string().optional(),
+  languages: z.array(z.string()).optional(),
+  cities: z.array(z.any()).optional(),
+  photo_ids: z.array(z.string()).optional(),
+  certificates: z.array(z.any()).optional(),
+  yoga_styles: z.array(z.any()).optional(),
 })
 
 type Values = z.infer<typeof schema>
@@ -42,8 +55,14 @@ export function InstructorFormPage({ mode, instructorId }: InstructorFormPagePro
     defaultValues: {
       partner_id: '',
       name: '',
-      bio: '',
+      description: '',
+      short_bio: '',
       image_id: '',
+      languages: [],
+      cities: [],
+      photo_ids: [],
+      certificates: [],
+      yoga_styles: [],
     },
   })
 
@@ -56,10 +75,21 @@ export function InstructorFormPage({ mode, instructorId }: InstructorFormPagePro
   useEffect(() => {
     if (!isEdit || !instructor) return
     form.reset({
-      partner_id: instructor.partner_id ?? instructor.organizer_id ?? '',
+      partner_id: instructor.partner_id ?? '',
       name: instructor.name,
-      bio: instructor.bio || '',
-      image_id: instructor.image_id || '',
+      description: instructor.description ?? '',
+      short_bio: instructor.short_bio ?? '',
+      image_id: instructor.image_id ?? '',
+      languages: instructor.languages ?? [],
+      cities: (instructor.cities ?? []) as CityItem[],
+      photo_ids: instructor.photo_ids ?? [],
+      certificates: (instructor.certificates ?? []) as CertificateItem[],
+      yoga_styles: instructor.yoga_styles.map((ys) => ({
+        yoga_style_id: ys.yoga_style_id ?? null,
+        custom_name: ys.custom_name ?? null,
+        custom_icon_id: ys.custom_icon_id ?? null,
+        description: ys.description ?? null,
+      })) as InstructorYogaStyleIn[],
     })
   }, [form, instructor, isEdit])
 
@@ -103,20 +133,25 @@ export function InstructorFormPage({ mode, instructorId }: InstructorFormPagePro
 
         <Form {...form}>
           <form
-            className='space-y-4'
+            className='space-y-6'
             onSubmit={form.handleSubmit(async (values) => {
               const payload = {
                 partner_id: values.partner_id,
                 name: values.name,
-                bio: values.bio || null,
+                description: values.description || null,
+                short_bio: values.short_bio || null,
                 image_id: values.image_id || null,
+                languages: (values.languages ?? []).length ? values.languages : null,
+                cities: (values.cities ?? []).length ? values.cities : null,
+                photo_ids: (values.photo_ids ?? []).length ? values.photo_ids : null,
+                certificates: (values.certificates ?? []).length ? values.certificates : null,
+                yoga_styles: values.yoga_styles ?? [],
               }
 
               if (isEdit) {
                 await updateMutation.mutateAsync({ id: instructorId as string, payload })
                 return
               }
-
               await createMutation.mutateAsync(payload)
             })}
           >
@@ -125,7 +160,7 @@ export function InstructorFormPage({ mode, instructorId }: InstructorFormPagePro
               name='partner_id'
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>partner id</FormLabel>
+                  <FormLabel>Partner</FormLabel>
                   <FormControl>
                     <EntityReferenceField
                       value={field.value}
@@ -139,29 +174,144 @@ export function InstructorFormPage({ mode, instructorId }: InstructorFormPagePro
               )}
             />
 
-            {(['name', 'bio', 'image_id'] as const).map((fieldName) => (
-              <FormField
-                key={fieldName}
-                control={form.control}
-                name={fieldName}
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{field.name.replace('_', ' ')}</FormLabel>
-                    <FormControl>
-                      <Input {...field} value={field.value} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            ))}
+            <FormField
+              control={form.control}
+              name='name'
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Name</FormLabel>
+                  <FormControl>
+                    <Input {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
 
-            <div className='flex gap-2'>
+            <FormField
+              control={form.control}
+              name='image_id'
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Profile Image ID (Cloudinary)</FormLabel>
+                  <FormControl>
+                    <Input {...field} placeholder='cloudinary_public_id' />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <Separator />
+
+            <FormField
+              control={form.control}
+              name='short_bio'
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Short Bio <span className='text-muted-foreground text-xs'>(max 300 chars)</span></FormLabel>
+                  <FormControl>
+                    <Textarea {...field} rows={3} />
+                  </FormControl>
+                  <div className='text-xs text-muted-foreground text-right'>
+                    {(field.value?.length ?? 0)}/300
+                  </div>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name='description'
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Full Description</FormLabel>
+                  <FormControl>
+                    <Textarea {...field} rows={6} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <Separator />
+
+            <FormField
+              control={form.control}
+              name='languages'
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Languages</FormLabel>
+                  <FormControl>
+                    <LanguageMultiSelect value={field.value ?? []} onChange={field.onChange} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name='cities'
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Cities</FormLabel>
+                  <FormControl>
+                    <CitySearchField
+                      value={field.value as CityItem[]}
+                      onChange={field.onChange}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <Separator />
+
+            <FormField
+              control={form.control}
+              name='yoga_styles'
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Yoga Styles</FormLabel>
+                  <FormControl>
+                    <YogaStyleSelector
+                      value={field.value as InstructorYogaStyleIn[]}
+                      onChange={field.onChange}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <Separator />
+
+            <FormField
+              control={form.control}
+              name='certificates'
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Certificates</FormLabel>
+                  <FormControl>
+                    <CertificatesField
+                      value={field.value as CertificateItem[]}
+                      onChange={field.onChange}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <div className='flex gap-2 pt-2'>
               <Button type='button' variant='outline' onClick={() => navigate({ to: '/instructors' })}>
                 Cancel
               </Button>
               <Button type='submit' disabled={createMutation.isPending || updateMutation.isPending}>
-                Save
+                {createMutation.isPending || updateMutation.isPending ? 'Saving...' : 'Save'}
               </Button>
             </div>
           </form>

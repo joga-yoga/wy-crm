@@ -33,13 +33,54 @@ export interface AdminEventPayload {
   instructor_ids?: string[]
 }
 
+export interface YogaStyle {
+  id: string
+  name: string
+  slug: string
+  icon_id: string | null
+}
+
+export interface InstructorYogaStyle {
+  id: string
+  yoga_style_id: string | null
+  custom_name: string | null
+  custom_icon_id: string | null
+  description: string | null
+  yoga_style: YogaStyle | null
+}
+
+export interface InstructorYogaStyleIn {
+  yoga_style_id?: string | null
+  custom_name?: string | null
+  custom_icon_id?: string | null
+  description?: string | null
+}
+
+export interface CityItem {
+  place_id: string
+  name: string
+  country: string
+}
+
+export interface CertificateItem {
+  name: string
+  image_id: string | null
+}
+
 export interface AdminInstructor {
   id: string
   partner_id: string
   organizer_id?: string
   name: string
-  bio: string | null
+  description: string | null
+  short_bio: string | null
+  slug: string | null
   image_id: string | null
+  languages: string[] | null
+  cities: CityItem[] | null
+  photo_ids: string[] | null
+  certificates: CertificateItem[] | null
+  yoga_styles: InstructorYogaStyle[]
   created_at: string
   updated_at: string
 }
@@ -48,8 +89,15 @@ export interface AdminInstructorPayload {
   organizer_id?: string
   partner_id?: string
   name?: string
-  bio?: string | null
+  description?: string | null
+  short_bio?: string | null
+  slug?: string | null
   image_id?: string | null
+  languages?: string[] | null
+  cities?: CityItem[] | null
+  photo_ids?: string[] | null
+  certificates?: CertificateItem[] | null
+  yoga_styles?: InstructorYogaStyleIn[] | null
 }
 
 export interface AdminLocation {
