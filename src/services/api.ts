@@ -273,6 +273,27 @@ export async function deleteAdminInstructor(id: string) {
   await apiClient.delete(`${CRM_ADMIN_INSTRUCTORS_ENDPOINT}/${id}`)
 }
 
+export async function resolveAdminInstructor(payload: {
+  email: string
+  name?: string | null
+  partner_id: string
+  event_id?: string | null
+}) {
+  const { data } = await apiClient.post<{ instructor_id: string; claim_status: string }>(
+    `${CRM_ADMIN_INSTRUCTORS_ENDPOINT}/resolve`,
+    payload,
+  )
+  return data
+}
+
+export async function attachEmailToAdminInstructor(id: string, email: string) {
+  const { data } = await apiClient.post<AdminInstructor>(
+    `${CRM_ADMIN_INSTRUCTORS_ENDPOINT}/${id}/email`,
+    { email },
+  )
+  return data
+}
+
 export async function getAdminLocations() {
   const { data } = await apiClient.get<AdminLocation[]>(CRM_ADMIN_LOCATIONS_ENDPOINT)
   return data

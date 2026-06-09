@@ -1,6 +1,5 @@
-import { Link } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from '@tanstack/react-router'
 import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -11,11 +10,28 @@ import { Main } from '@/components/layout/main'
 import { ProfileDropdown } from '@/components/profile-dropdown'
 import { Search } from '@/components/search'
 import { ThemeSwitch } from '@/components/theme-switch'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { deleteAdminInstructor, getAdminInstructors } from '@/services/api'
 import { type AdminInstructor } from '@/types/admin-core'
+
+const CLAIM_STATUS_VARIANTS: Record<string, 'default' | 'secondary' | 'outline'> = {
+  claimed: 'default',
+  invited: 'secondary',
+  invitable: 'outline',
+  legacy: 'outline',
+}
+
+function ClaimStatusBadge({ status }: { status: string | null | undefined }) {
+  if (!status) return <span className='text-muted-foreground text-xs'>—</span>
+  return (
+    <Badge variant={CLAIM_STATUS_VARIANTS[status] ?? 'outline'} className='capitalize'>
+      {status}
+    </Badge>
+  )
+}
 
 const QUERY_KEY = ['admin-instructors'] as const
 
@@ -68,7 +84,8 @@ export function InstructorsListPage() {
             <TableHeader>
               <TableRow>
                 <TableHead>Name</TableHead>
-                <TableHead>Slug</TableHead>
+                <TableHead>Email</TableHead>
+                <TableHead>Status</TableHead>
                 <TableHead>Partner ID</TableHead>
                 <TableHead>Bio</TableHead>
                 <TableHead className='w-28'>Actions</TableHead>
@@ -78,7 +95,7 @@ export function InstructorsListPage() {
               {isLoading || isFetching ? (
                 Array.from({ length: 5 }).map((_, idx) => (
                   <TableRow key={idx}>
-                    {Array.from({ length: 5 }).map((__, cidx) => (
+                    {Array.from({ length: 6 }).map((__, cidx) => (
                       <TableCell key={cidx}>
                         <Skeleton className='h-5 w-full max-w-[220px]' />
                       </TableCell>
@@ -95,7 +112,8 @@ export function InstructorsListPage() {
                     }
                   >
                     <TableCell>{item.name}</TableCell>
-                    <TableCell>{item.slug || '-'}</TableCell>
+                    <TableCell className='text-xs text-muted-foreground'>{item.email || '—'}</TableCell>
+                    <TableCell><ClaimStatusBadge status={item.claim_status} /></TableCell>
                     <TableCell>{item.partner_id}</TableCell>
                     <TableCell className='max-w-[360px] truncate'>{item.description || '-'}</TableCell>
                     <TableCell onClick={(event) => event.stopPropagation()}>
@@ -125,7 +143,7 @@ export function InstructorsListPage() {
                 ))
               ) : (
                 <TableRow>
-                  <TableCell colSpan={5} className='h-24 text-center'>
+                  <TableCell colSpan={6} className='h-24 text-center'>
                     No instructors found.
                   </TableCell>
                 </TableRow>

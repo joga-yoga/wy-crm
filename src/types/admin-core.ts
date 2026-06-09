@@ -72,6 +72,7 @@ export interface AdminInstructor {
   partner_id: string
   organizer_id?: string
   name: string
+  email: string | null
   description: string | null
   short_bio: string | null
   slug: string | null
@@ -81,6 +82,10 @@ export interface AdminInstructor {
   photo_ids: string[] | null
   certificates: CertificateItem[] | null
   yoga_styles: InstructorYogaStyle[]
+  created_by_partner_id: string | null
+  claimed_at: string | null
+  is_claimed: boolean
+  claim_status: 'claimed' | 'invited' | 'invitable' | 'legacy' | null
   created_at: string
   updated_at: string
 }
@@ -89,6 +94,7 @@ export interface AdminInstructorPayload {
   organizer_id?: string
   partner_id?: string
   name?: string
+  email?: string | null
   description?: string | null
   short_bio?: string | null
   slug?: string | null
@@ -98,6 +104,11 @@ export interface AdminInstructorPayload {
   photo_ids?: string[] | null
   certificates?: CertificateItem[] | null
   yoga_styles?: InstructorYogaStyleIn[] | null
+}
+
+export interface AdminInstructorResolveResponse {
+  instructor_id: string
+  claim_status: 'claimed' | 'invited' | 'invitable' | 'legacy'
 }
 
 export interface AdminLocation {

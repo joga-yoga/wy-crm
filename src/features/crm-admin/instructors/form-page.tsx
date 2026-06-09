@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { toast } from 'sonner'
@@ -13,21 +13,52 @@ import { Main } from '@/components/layout/main'
 import { ProfileDropdown } from '@/components/profile-dropdown'
 import { Search } from '@/components/search'
 import { ThemeSwitch } from '@/components/theme-switch'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Separator } from '@/components/ui/separator'
-import { createAdminInstructor, getAdminInstructor, updateAdminInstructor } from '@/services/api'
+import {
+  attachEmailToAdminInstructor,
+  createAdminInstructor,
+  getAdminInstructor,
+  resolveAdminInstructor,
+  updateAdminInstructor,
+} from '@/services/api'
 import { LanguageMultiSelect } from './components/LanguageMultiSelect'
 import { CitySearchField } from './components/CitySearchField'
 import { YogaStyleSelector } from './components/YogaStyleSelector'
 import { CertificatesField } from './components/CertificatesField'
 import type { CityItem, CertificateItem, InstructorYogaStyleIn } from '@/types/admin-core'
 
+const CLAIM_STATUS_LABELS: Record<string, string> = {
+  claimed: 'Claimed',
+  invited: 'Invited',
+  invitable: 'Invitable',
+  legacy: 'Legacy',
+}
+
+const CLAIM_STATUS_VARIANTS: Record<string, 'default' | 'secondary' | 'destructive' | 'outline'> = {
+  claimed: 'default',
+  invited: 'secondary',
+  invitable: 'outline',
+  legacy: 'outline',
+}
+
+function ClaimStatusBadge({ status }: { status: string | null | undefined }) {
+  if (!status) return null
+  return (
+    <Badge variant={CLAIM_STATUS_VARIANTS[status] ?? 'outline'}>
+      {CLAIM_STATUS_LABELS[status] ?? status}
+    </Badge>
+  )
+}
+
 const schema = z.object({
   partner_id: z.string().min(1, 'Partner ID is required'),
   name: z.string().min(1, 'Name is required'),
+  email: z.string().email('Invalid email').or(z.literal('')).optional(),
   slug: z.string().optional(),
   description: z.string().optional(),
   short_bio: z.string().max(300, 'Max 300 characters').optional(),
@@ -51,11 +82,15 @@ export function InstructorFormPage({ mode, instructorId }: InstructorFormPagePro
   const navigate = useNavigate()
   const queryClient = useQueryClient()
 
+  const [attachEmailValue, setAttachEmailValue] = useState('')
+  const [showAttachEmail, setShowAttachEmail] = useState(false)
+
   const form = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: {
       partner_id: '',
       name: '',
+      email: '',
       slug: '',
       description: '',
       short_bio: '',
@@ -79,6 +114,7 @@ export function InstructorFormPage({ mode, instructorId }: InstructorFormPagePro
     form.reset({
       partner_id: instructor.partner_id ?? '',
       name: instructor.name,
+      email: instructor.email ?? '',
       slug: instructor.slug ?? '',
       description: instructor.description ?? '',
       short_bio: instructor.short_bio ?? '',
@@ -95,6 +131,19 @@ export function InstructorFormPage({ mode, instructorId }: InstructorFormPagePro
       })) as InstructorYogaStyleIn[],
     })
   }, [form, instructor, isEdit])
+
+  const resolveMutation = useMutation({
+    mutationFn: resolveAdminInstructor,
+    onSuccess: async (data) => {
+      await queryClient.invalidateQueries({ queryKey: ['admin-instructors'] })
+      toast.success(`Instructor resolved — status: ${data.claim_status}`)
+      navigate({ to: '/instructors/$instructorId/edit', params: { instructorId: data.instructor_id } })
+    },
+    onError: (err: unknown) => {
+      const msg = (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail
+      toast.error(msg ?? 'Failed to resolve instructor')
+    },
+  })
 
   const createMutation = useMutation({
     mutationFn: createAdminInstructor,
@@ -115,6 +164,25 @@ export function InstructorFormPage({ mode, instructorId }: InstructorFormPagePro
     },
   })
 
+  const attachEmailMutation = useMutation({
+    mutationFn: ({ id, email }: { id: string; email: string }) =>
+      attachEmailToAdminInstructor(id, email),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['admin-instructors'] })
+      await queryClient.invalidateQueries({ queryKey: ['admin-instructor', instructorId] })
+      toast.success('Email attached')
+      setShowAttachEmail(false)
+      setAttachEmailValue('')
+    },
+    onError: (err: unknown) => {
+      const msg = (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail
+      toast.error(msg ?? 'Failed to attach email')
+    },
+  })
+
+  const isClaimed = instructor?.claim_status === 'claimed'
+  const hasEmail = Boolean(instructor?.email)
+
   return (
     <>
       <Header fixed>
@@ -128,19 +196,93 @@ export function InstructorFormPage({ mode, instructorId }: InstructorFormPagePro
 
       <Main className='max-w-2xl'>
         <div className='mb-4 flex items-start justify-between gap-3'>
-          <h2 className='text-2xl font-bold tracking-tight'>
-            {isEdit ? 'Edit Instructor' : 'Create Instructor'}
-          </h2>
+          <div className='flex items-center gap-3'>
+            <h2 className='text-2xl font-bold tracking-tight'>
+              {isEdit ? 'Edit Instructor' : 'Create Instructor'}
+            </h2>
+            {isEdit && instructor && (
+              <ClaimStatusBadge status={instructor.claim_status} />
+            )}
+          </div>
           {isEdit ? <EntityJsonModal entityName='Instructor' data={instructor} /> : null}
         </div>
+
+        {isEdit && isClaimed && (
+          <p className='mb-4 text-sm text-muted-foreground'>
+            This instructor has claimed their profile. Profile edits require their authorization.
+          </p>
+        )}
+
+        {isEdit && !hasEmail && (
+          <div className='mb-6 rounded-md border p-4 space-y-3'>
+            <p className='text-sm font-medium'>Attach Email (legacy instructor)</p>
+            <p className='text-xs text-muted-foreground'>
+              This instructor has no email. Attach one to enable invitation sending.
+            </p>
+            {showAttachEmail ? (
+              <div className='flex gap-2'>
+                <Input
+                  type='email'
+                  placeholder='instructor@example.com'
+                  value={attachEmailValue}
+                  onChange={(e) => setAttachEmailValue(e.target.value)}
+                  className='flex-1'
+                />
+                <Button
+                  type='button'
+                  size='sm'
+                  disabled={!attachEmailValue || attachEmailMutation.isPending}
+                  onClick={() => {
+                    if (instructorId && attachEmailValue) {
+                      attachEmailMutation.mutate({ id: instructorId, email: attachEmailValue })
+                    }
+                  }}
+                >
+                  {attachEmailMutation.isPending ? 'Saving...' : 'Attach'}
+                </Button>
+                <Button
+                  type='button'
+                  size='sm'
+                  variant='outline'
+                  onClick={() => setShowAttachEmail(false)}
+                >
+                  Cancel
+                </Button>
+              </div>
+            ) : (
+              <Button
+                type='button'
+                size='sm'
+                variant='outline'
+                onClick={() => setShowAttachEmail(true)}
+              >
+                Attach Email
+              </Button>
+            )}
+          </div>
+        )}
 
         <Form {...form}>
           <form
             className='space-y-6'
             onSubmit={form.handleSubmit(async (values) => {
+              const emailVal = values.email?.trim() || null
+
+              if (!isEdit && emailVal) {
+                // Email-first create: use resolve endpoint (deduplicates, sends invite if new)
+                await resolveMutation.mutateAsync({
+                  email: emailVal,
+                  name: values.name || null,
+                  partner_id: values.partner_id,
+                  event_id: null,
+                })
+                return
+              }
+
               const payload = {
                 partner_id: values.partner_id,
                 name: values.name,
+                email: emailVal,
                 slug: values.slug?.trim() || null,
                 description: values.description || null,
                 short_bio: values.short_bio || null,
@@ -186,6 +328,32 @@ export function InstructorFormPage({ mode, instructorId }: InstructorFormPagePro
                   <FormLabel>Name</FormLabel>
                   <FormControl>
                     <Input {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name='email'
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>
+                    Email{' '}
+                    {!isEdit && (
+                      <span className='text-muted-foreground text-xs font-normal'>
+                        (optional — if provided, resolves or links existing instructor)
+                      </span>
+                    )}
+                  </FormLabel>
+                  <FormControl>
+                    <Input
+                      {...field}
+                      type='email'
+                      placeholder='instructor@example.com'
+                      readOnly={isEdit && isClaimed}
+                    />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -328,8 +496,17 @@ export function InstructorFormPage({ mode, instructorId }: InstructorFormPagePro
               <Button type='button' variant='outline' onClick={() => navigate({ to: '/instructors' })}>
                 Cancel
               </Button>
-              <Button type='submit' disabled={createMutation.isPending || updateMutation.isPending}>
-                {createMutation.isPending || updateMutation.isPending ? 'Saving...' : 'Save'}
+              <Button
+                type='submit'
+                disabled={
+                  createMutation.isPending ||
+                  updateMutation.isPending ||
+                  resolveMutation.isPending
+                }
+              >
+                {createMutation.isPending || updateMutation.isPending || resolveMutation.isPending
+                  ? 'Saving...'
+                  : 'Save'}
               </Button>
             </div>
           </form>
