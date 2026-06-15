@@ -64,6 +64,12 @@ export const sidebarData: SidebarData = {
           superadminOnly: true,
         },
         {
+          title: 'Courses',
+          url: '/courses',
+          icon: Building2,
+          superadminOnly: true,
+        },
+        {
           title: 'Instructors',
           url: '/instructors',
           icon: Building2,

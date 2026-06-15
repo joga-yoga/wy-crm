@@ -3,7 +3,7 @@ export interface AdminEvent {
   partner_id: string
   organizer_id?: string
   location_id: string | null
-  details_type: 'retreat' | 'workshop' | null
+  details_type: 'retreat' | 'workshop' | 'class' | 'course' | null
   title: string
   slug: string | null
   description: string | null

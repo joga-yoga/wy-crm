@@ -28,6 +28,7 @@ const CRM_ADMIN_USERS_ENDPOINT = '/crm/admin/users'
 const CRM_ADMIN_PARTNERS_ENDPOINT = '/crm/admin/partners'
 const CRM_ADMIN_RETREATS_ENDPOINT = '/crm/admin/retreats'
 const CRM_ADMIN_WORKSHOPS_ENDPOINT = '/crm/admin/workshops'
+const CRM_ADMIN_COURSES_ENDPOINT = '/crm/admin/courses'
 const CRM_ADMIN_INSTRUCTORS_ENDPOINT = '/crm/admin/instructors'
 const CRM_ADMIN_LOCATIONS_ENDPOINT = '/crm/admin/locations'
 const CRM_ADMIN_ORDERS_ENDPOINT = '/crm/admin/orders'
@@ -239,6 +240,38 @@ export async function updateAdminWorkshop(id: string, payload: AdminEventPayload
 
 export async function deleteAdminWorkshop(id: string) {
   await apiClient.delete(`${CRM_ADMIN_WORKSHOPS_ENDPOINT}/${id}`)
+}
+
+export async function getAdminCourses() {
+  const { data } = await apiClient.get<AdminEvent[]>(CRM_ADMIN_COURSES_ENDPOINT)
+  return data
+}
+
+export async function getAdminCourse(id: string) {
+  const { data } = await apiClient.get<AdminEvent>(`${CRM_ADMIN_COURSES_ENDPOINT}/${id}`)
+  return data
+}
+
+export async function createAdminCourse(payload: AdminEventPayload) {
+  const { organizer_id, ...rest } = payload
+  const { data } = await apiClient.post<AdminEvent>(CRM_ADMIN_COURSES_ENDPOINT, {
+    ...rest,
+    partner_id: payload.partner_id ?? organizer_id,
+  })
+  return data
+}
+
+export async function updateAdminCourse(id: string, payload: AdminEventPayload) {
+  const { organizer_id, ...rest } = payload
+  const { data } = await apiClient.patch<AdminEvent>(
+    `${CRM_ADMIN_COURSES_ENDPOINT}/${id}`,
+    { ...rest, partner_id: payload.partner_id ?? organizer_id }
+  )
+  return data
+}
+
+export async function deleteAdminCourse(id: string) {
+  await apiClient.delete(`${CRM_ADMIN_COURSES_ENDPOINT}/${id}`)
 }
 
 export async function getAdminInstructors() {
