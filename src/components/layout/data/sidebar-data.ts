@@ -76,6 +76,12 @@ export const sidebarData: SidebarData = {
           superadminOnly: true,
         },
         {
+          title: 'Studios',
+          url: '/studios',
+          icon: Building2,
+          superadminOnly: true,
+        },
+        {
           title: 'Locations',
           url: '/locations',
           icon: Building2,

@@ -28,6 +28,7 @@ import { Route as AuthenticatedSettingsRouteRouteImport } from './routes/_authen
 import { Route as AuthenticatedWorkshopsIndexRouteImport } from './routes/_authenticated/workshops/index'
 import { Route as AuthenticatedUsersIndexRouteImport } from './routes/_authenticated/users/index'
 import { Route as AuthenticatedTasksIndexRouteImport } from './routes/_authenticated/tasks/index'
+import { Route as AuthenticatedStudiosIndexRouteImport } from './routes/_authenticated/studios/index'
 import { Route as AuthenticatedSettingsIndexRouteImport } from './routes/_authenticated/settings/index'
 import { Route as AuthenticatedRetreatsIndexRouteImport } from './routes/_authenticated/retreats/index'
 import { Route as AuthenticatedPartnersIndexRouteImport } from './routes/_authenticated/partners/index'
@@ -36,6 +37,7 @@ import { Route as AuthenticatedLocationsIndexRouteImport } from './routes/_authe
 import { Route as AuthenticatedInstructorsIndexRouteImport } from './routes/_authenticated/instructors/index'
 import { Route as AuthenticatedHelpCenterIndexRouteImport } from './routes/_authenticated/help-center/index'
 import { Route as AuthenticatedCrmUsersIndexRouteImport } from './routes/_authenticated/crm-users/index'
+import { Route as AuthenticatedCoursesIndexRouteImport } from './routes/_authenticated/courses/index'
 import { Route as AuthenticatedChatsIndexRouteImport } from './routes/_authenticated/chats/index'
 import { Route as AuthenticatedAppsIndexRouteImport } from './routes/_authenticated/apps/index'
 import { Route as AuthenticatedAdminUsersIndexRouteImport } from './routes/_authenticated/admin-users/index'
@@ -55,6 +57,7 @@ import { Route as AuthenticatedLocationsNewRouteImport } from './routes/_authent
 import { Route as AuthenticatedInstructorsNewRouteImport } from './routes/_authenticated/instructors/new'
 import { Route as AuthenticatedErrorsErrorRouteImport } from './routes/_authenticated/errors/$error'
 import { Route as AuthenticatedCrmUsersNewRouteImport } from './routes/_authenticated/crm-users/new'
+import { Route as AuthenticatedCoursesNewRouteImport } from './routes/_authenticated/courses/new'
 import { Route as AuthenticatedAdminUsersNewRouteImport } from './routes/_authenticated/admin-users/new'
 import { Route as AuthenticatedWorkshopsEventIdEditRouteImport } from './routes/_authenticated/workshops/$eventId/edit'
 import { Route as AuthenticatedRetreatsEventIdEditRouteImport } from './routes/_authenticated/retreats/$eventId/edit'
@@ -63,6 +66,7 @@ import { Route as AuthenticatedOrdersOrderIdEditRouteImport } from './routes/_au
 import { Route as AuthenticatedLocationsLocationIdEditRouteImport } from './routes/_authenticated/locations/$locationId/edit'
 import { Route as AuthenticatedInstructorsInstructorIdEditRouteImport } from './routes/_authenticated/instructors/$instructorId/edit'
 import { Route as AuthenticatedCrmUsersUserIdEditRouteImport } from './routes/_authenticated/crm-users/$userId/edit'
+import { Route as AuthenticatedCoursesCourseIdEditRouteImport } from './routes/_authenticated/courses/$courseId/edit'
 import { Route as AuthenticatedAdminUsersUserIdEditRouteImport } from './routes/_authenticated/admin-users/$userId/edit'
 
 const ClerkRouteRoute = ClerkRouteRouteImport.update({
@@ -159,6 +163,12 @@ const AuthenticatedTasksIndexRoute = AuthenticatedTasksIndexRouteImport.update({
   path: '/tasks/',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedStudiosIndexRoute =
+  AuthenticatedStudiosIndexRouteImport.update({
+    id: '/studios/',
+    path: '/studios/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedSettingsIndexRoute =
   AuthenticatedSettingsIndexRouteImport.update({
     id: '/',
@@ -205,6 +215,12 @@ const AuthenticatedCrmUsersIndexRoute =
   AuthenticatedCrmUsersIndexRouteImport.update({
     id: '/crm-users/',
     path: '/crm-users/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedCoursesIndexRoute =
+  AuthenticatedCoursesIndexRouteImport.update({
+    id: '/courses/',
+    path: '/courses/',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedChatsIndexRoute = AuthenticatedChatsIndexRouteImport.update({
@@ -316,6 +332,11 @@ const AuthenticatedCrmUsersNewRoute =
     path: '/crm-users/new',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedCoursesNewRoute = AuthenticatedCoursesNewRouteImport.update({
+  id: '/courses/new',
+  path: '/courses/new',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedAdminUsersNewRoute =
   AuthenticatedAdminUsersNewRouteImport.update({
     id: '/admin-users/new',
@@ -364,6 +385,12 @@ const AuthenticatedCrmUsersUserIdEditRoute =
     path: '/crm-users/$userId/edit',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedCoursesCourseIdEditRoute =
+  AuthenticatedCoursesCourseIdEditRouteImport.update({
+    id: '/courses/$courseId/edit',
+    path: '/courses/$courseId/edit',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedAdminUsersUserIdEditRoute =
   AuthenticatedAdminUsersUserIdEditRouteImport.update({
     id: '/admin-users/$userId/edit',
@@ -386,6 +413,7 @@ export interface FileRoutesByFullPath {
   '/500': typeof errors500Route
   '/503': typeof errors503Route
   '/admin-users/new': typeof AuthenticatedAdminUsersNewRoute
+  '/courses/new': typeof AuthenticatedCoursesNewRoute
   '/crm-users/new': typeof AuthenticatedCrmUsersNewRoute
   '/errors/$error': typeof AuthenticatedErrorsErrorRoute
   '/instructors/new': typeof AuthenticatedInstructorsNewRoute
@@ -405,6 +433,7 @@ export interface FileRoutesByFullPath {
   '/admin-users/': typeof AuthenticatedAdminUsersIndexRoute
   '/apps/': typeof AuthenticatedAppsIndexRoute
   '/chats/': typeof AuthenticatedChatsIndexRoute
+  '/courses/': typeof AuthenticatedCoursesIndexRoute
   '/crm-users/': typeof AuthenticatedCrmUsersIndexRoute
   '/help-center/': typeof AuthenticatedHelpCenterIndexRoute
   '/instructors/': typeof AuthenticatedInstructorsIndexRoute
@@ -413,10 +442,12 @@ export interface FileRoutesByFullPath {
   '/partners/': typeof AuthenticatedPartnersIndexRoute
   '/retreats/': typeof AuthenticatedRetreatsIndexRoute
   '/settings/': typeof AuthenticatedSettingsIndexRoute
+  '/studios/': typeof AuthenticatedStudiosIndexRoute
   '/tasks/': typeof AuthenticatedTasksIndexRoute
   '/users/': typeof AuthenticatedUsersIndexRoute
   '/workshops/': typeof AuthenticatedWorkshopsIndexRoute
   '/admin-users/$userId/edit': typeof AuthenticatedAdminUsersUserIdEditRoute
+  '/courses/$courseId/edit': typeof AuthenticatedCoursesCourseIdEditRoute
   '/crm-users/$userId/edit': typeof AuthenticatedCrmUsersUserIdEditRoute
   '/instructors/$instructorId/edit': typeof AuthenticatedInstructorsInstructorIdEditRoute
   '/locations/$locationId/edit': typeof AuthenticatedLocationsLocationIdEditRoute
@@ -439,6 +470,7 @@ export interface FileRoutesByTo {
   '/503': typeof errors503Route
   '/': typeof AuthenticatedIndexRoute
   '/admin-users/new': typeof AuthenticatedAdminUsersNewRoute
+  '/courses/new': typeof AuthenticatedCoursesNewRoute
   '/crm-users/new': typeof AuthenticatedCrmUsersNewRoute
   '/errors/$error': typeof AuthenticatedErrorsErrorRoute
   '/instructors/new': typeof AuthenticatedInstructorsNewRoute
@@ -458,6 +490,7 @@ export interface FileRoutesByTo {
   '/admin-users': typeof AuthenticatedAdminUsersIndexRoute
   '/apps': typeof AuthenticatedAppsIndexRoute
   '/chats': typeof AuthenticatedChatsIndexRoute
+  '/courses': typeof AuthenticatedCoursesIndexRoute
   '/crm-users': typeof AuthenticatedCrmUsersIndexRoute
   '/help-center': typeof AuthenticatedHelpCenterIndexRoute
   '/instructors': typeof AuthenticatedInstructorsIndexRoute
@@ -466,10 +499,12 @@ export interface FileRoutesByTo {
   '/partners': typeof AuthenticatedPartnersIndexRoute
   '/retreats': typeof AuthenticatedRetreatsIndexRoute
   '/settings': typeof AuthenticatedSettingsIndexRoute
+  '/studios': typeof AuthenticatedStudiosIndexRoute
   '/tasks': typeof AuthenticatedTasksIndexRoute
   '/users': typeof AuthenticatedUsersIndexRoute
   '/workshops': typeof AuthenticatedWorkshopsIndexRoute
   '/admin-users/$userId/edit': typeof AuthenticatedAdminUsersUserIdEditRoute
+  '/courses/$courseId/edit': typeof AuthenticatedCoursesCourseIdEditRoute
   '/crm-users/$userId/edit': typeof AuthenticatedCrmUsersUserIdEditRoute
   '/instructors/$instructorId/edit': typeof AuthenticatedInstructorsInstructorIdEditRoute
   '/locations/$locationId/edit': typeof AuthenticatedLocationsLocationIdEditRoute
@@ -497,6 +532,7 @@ export interface FileRoutesById {
   '/(errors)/503': typeof errors503Route
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/_authenticated/admin-users/new': typeof AuthenticatedAdminUsersNewRoute
+  '/_authenticated/courses/new': typeof AuthenticatedCoursesNewRoute
   '/_authenticated/crm-users/new': typeof AuthenticatedCrmUsersNewRoute
   '/_authenticated/errors/$error': typeof AuthenticatedErrorsErrorRoute
   '/_authenticated/instructors/new': typeof AuthenticatedInstructorsNewRoute
@@ -516,6 +552,7 @@ export interface FileRoutesById {
   '/_authenticated/admin-users/': typeof AuthenticatedAdminUsersIndexRoute
   '/_authenticated/apps/': typeof AuthenticatedAppsIndexRoute
   '/_authenticated/chats/': typeof AuthenticatedChatsIndexRoute
+  '/_authenticated/courses/': typeof AuthenticatedCoursesIndexRoute
   '/_authenticated/crm-users/': typeof AuthenticatedCrmUsersIndexRoute
   '/_authenticated/help-center/': typeof AuthenticatedHelpCenterIndexRoute
   '/_authenticated/instructors/': typeof AuthenticatedInstructorsIndexRoute
@@ -524,10 +561,12 @@ export interface FileRoutesById {
   '/_authenticated/partners/': typeof AuthenticatedPartnersIndexRoute
   '/_authenticated/retreats/': typeof AuthenticatedRetreatsIndexRoute
   '/_authenticated/settings/': typeof AuthenticatedSettingsIndexRoute
+  '/_authenticated/studios/': typeof AuthenticatedStudiosIndexRoute
   '/_authenticated/tasks/': typeof AuthenticatedTasksIndexRoute
   '/_authenticated/users/': typeof AuthenticatedUsersIndexRoute
   '/_authenticated/workshops/': typeof AuthenticatedWorkshopsIndexRoute
   '/_authenticated/admin-users/$userId/edit': typeof AuthenticatedAdminUsersUserIdEditRoute
+  '/_authenticated/courses/$courseId/edit': typeof AuthenticatedCoursesCourseIdEditRoute
   '/_authenticated/crm-users/$userId/edit': typeof AuthenticatedCrmUsersUserIdEditRoute
   '/_authenticated/instructors/$instructorId/edit': typeof AuthenticatedInstructorsInstructorIdEditRoute
   '/_authenticated/locations/$locationId/edit': typeof AuthenticatedLocationsLocationIdEditRoute
@@ -553,6 +592,7 @@ export interface FileRouteTypes {
     | '/500'
     | '/503'
     | '/admin-users/new'
+    | '/courses/new'
     | '/crm-users/new'
     | '/errors/$error'
     | '/instructors/new'
@@ -572,6 +612,7 @@ export interface FileRouteTypes {
     | '/admin-users/'
     | '/apps/'
     | '/chats/'
+    | '/courses/'
     | '/crm-users/'
     | '/help-center/'
     | '/instructors/'
@@ -580,10 +621,12 @@ export interface FileRouteTypes {
     | '/partners/'
     | '/retreats/'
     | '/settings/'
+    | '/studios/'
     | '/tasks/'
     | '/users/'
     | '/workshops/'
     | '/admin-users/$userId/edit'
+    | '/courses/$courseId/edit'
     | '/crm-users/$userId/edit'
     | '/instructors/$instructorId/edit'
     | '/locations/$locationId/edit'
@@ -606,6 +649,7 @@ export interface FileRouteTypes {
     | '/503'
     | '/'
     | '/admin-users/new'
+    | '/courses/new'
     | '/crm-users/new'
     | '/errors/$error'
     | '/instructors/new'
@@ -625,6 +669,7 @@ export interface FileRouteTypes {
     | '/admin-users'
     | '/apps'
     | '/chats'
+    | '/courses'
     | '/crm-users'
     | '/help-center'
     | '/instructors'
@@ -633,10 +678,12 @@ export interface FileRouteTypes {
     | '/partners'
     | '/retreats'
     | '/settings'
+    | '/studios'
     | '/tasks'
     | '/users'
     | '/workshops'
     | '/admin-users/$userId/edit'
+    | '/courses/$courseId/edit'
     | '/crm-users/$userId/edit'
     | '/instructors/$instructorId/edit'
     | '/locations/$locationId/edit'
@@ -663,6 +710,7 @@ export interface FileRouteTypes {
     | '/(errors)/503'
     | '/_authenticated/'
     | '/_authenticated/admin-users/new'
+    | '/_authenticated/courses/new'
     | '/_authenticated/crm-users/new'
     | '/_authenticated/errors/$error'
     | '/_authenticated/instructors/new'
@@ -682,6 +730,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin-users/'
     | '/_authenticated/apps/'
     | '/_authenticated/chats/'
+    | '/_authenticated/courses/'
     | '/_authenticated/crm-users/'
     | '/_authenticated/help-center/'
     | '/_authenticated/instructors/'
@@ -690,10 +739,12 @@ export interface FileRouteTypes {
     | '/_authenticated/partners/'
     | '/_authenticated/retreats/'
     | '/_authenticated/settings/'
+    | '/_authenticated/studios/'
     | '/_authenticated/tasks/'
     | '/_authenticated/users/'
     | '/_authenticated/workshops/'
     | '/_authenticated/admin-users/$userId/edit'
+    | '/_authenticated/courses/$courseId/edit'
     | '/_authenticated/crm-users/$userId/edit'
     | '/_authenticated/instructors/$instructorId/edit'
     | '/_authenticated/locations/$locationId/edit'
@@ -853,6 +904,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTasksIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/studios/': {
+      id: '/_authenticated/studios/'
+      path: '/studios'
+      fullPath: '/studios/'
+      preLoaderRoute: typeof AuthenticatedStudiosIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/settings/': {
       id: '/_authenticated/settings/'
       path: '/'
@@ -907,6 +965,13 @@ declare module '@tanstack/react-router' {
       path: '/crm-users'
       fullPath: '/crm-users/'
       preLoaderRoute: typeof AuthenticatedCrmUsersIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/courses/': {
+      id: '/_authenticated/courses/'
+      path: '/courses'
+      fullPath: '/courses/'
+      preLoaderRoute: typeof AuthenticatedCoursesIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/chats/': {
@@ -1042,6 +1107,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedCrmUsersNewRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/courses/new': {
+      id: '/_authenticated/courses/new'
+      path: '/courses/new'
+      fullPath: '/courses/new'
+      preLoaderRoute: typeof AuthenticatedCoursesNewRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/admin-users/new': {
       id: '/_authenticated/admin-users/new'
       path: '/admin-users/new'
@@ -1098,6 +1170,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedCrmUsersUserIdEditRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/courses/$courseId/edit': {
+      id: '/_authenticated/courses/$courseId/edit'
+      path: '/courses/$courseId/edit'
+      fullPath: '/courses/$courseId/edit'
+      preLoaderRoute: typeof AuthenticatedCoursesCourseIdEditRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/admin-users/$userId/edit': {
       id: '/_authenticated/admin-users/$userId/edit'
       path: '/admin-users/$userId/edit'
@@ -1135,6 +1214,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedSettingsRouteRoute: typeof AuthenticatedSettingsRouteRouteWithChildren
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
   AuthenticatedAdminUsersNewRoute: typeof AuthenticatedAdminUsersNewRoute
+  AuthenticatedCoursesNewRoute: typeof AuthenticatedCoursesNewRoute
   AuthenticatedCrmUsersNewRoute: typeof AuthenticatedCrmUsersNewRoute
   AuthenticatedErrorsErrorRoute: typeof AuthenticatedErrorsErrorRoute
   AuthenticatedInstructorsNewRoute: typeof AuthenticatedInstructorsNewRoute
@@ -1147,6 +1227,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminUsersIndexRoute: typeof AuthenticatedAdminUsersIndexRoute
   AuthenticatedAppsIndexRoute: typeof AuthenticatedAppsIndexRoute
   AuthenticatedChatsIndexRoute: typeof AuthenticatedChatsIndexRoute
+  AuthenticatedCoursesIndexRoute: typeof AuthenticatedCoursesIndexRoute
   AuthenticatedCrmUsersIndexRoute: typeof AuthenticatedCrmUsersIndexRoute
   AuthenticatedHelpCenterIndexRoute: typeof AuthenticatedHelpCenterIndexRoute
   AuthenticatedInstructorsIndexRoute: typeof AuthenticatedInstructorsIndexRoute
@@ -1154,10 +1235,12 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedOrdersIndexRoute: typeof AuthenticatedOrdersIndexRoute
   AuthenticatedPartnersIndexRoute: typeof AuthenticatedPartnersIndexRoute
   AuthenticatedRetreatsIndexRoute: typeof AuthenticatedRetreatsIndexRoute
+  AuthenticatedStudiosIndexRoute: typeof AuthenticatedStudiosIndexRoute
   AuthenticatedTasksIndexRoute: typeof AuthenticatedTasksIndexRoute
   AuthenticatedUsersIndexRoute: typeof AuthenticatedUsersIndexRoute
   AuthenticatedWorkshopsIndexRoute: typeof AuthenticatedWorkshopsIndexRoute
   AuthenticatedAdminUsersUserIdEditRoute: typeof AuthenticatedAdminUsersUserIdEditRoute
+  AuthenticatedCoursesCourseIdEditRoute: typeof AuthenticatedCoursesCourseIdEditRoute
   AuthenticatedCrmUsersUserIdEditRoute: typeof AuthenticatedCrmUsersUserIdEditRoute
   AuthenticatedInstructorsInstructorIdEditRoute: typeof AuthenticatedInstructorsInstructorIdEditRoute
   AuthenticatedLocationsLocationIdEditRoute: typeof AuthenticatedLocationsLocationIdEditRoute
@@ -1171,6 +1254,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedSettingsRouteRoute: AuthenticatedSettingsRouteRouteWithChildren,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
   AuthenticatedAdminUsersNewRoute: AuthenticatedAdminUsersNewRoute,
+  AuthenticatedCoursesNewRoute: AuthenticatedCoursesNewRoute,
   AuthenticatedCrmUsersNewRoute: AuthenticatedCrmUsersNewRoute,
   AuthenticatedErrorsErrorRoute: AuthenticatedErrorsErrorRoute,
   AuthenticatedInstructorsNewRoute: AuthenticatedInstructorsNewRoute,
@@ -1183,6 +1267,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminUsersIndexRoute: AuthenticatedAdminUsersIndexRoute,
   AuthenticatedAppsIndexRoute: AuthenticatedAppsIndexRoute,
   AuthenticatedChatsIndexRoute: AuthenticatedChatsIndexRoute,
+  AuthenticatedCoursesIndexRoute: AuthenticatedCoursesIndexRoute,
   AuthenticatedCrmUsersIndexRoute: AuthenticatedCrmUsersIndexRoute,
   AuthenticatedHelpCenterIndexRoute: AuthenticatedHelpCenterIndexRoute,
   AuthenticatedInstructorsIndexRoute: AuthenticatedInstructorsIndexRoute,
@@ -1190,11 +1275,13 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedOrdersIndexRoute: AuthenticatedOrdersIndexRoute,
   AuthenticatedPartnersIndexRoute: AuthenticatedPartnersIndexRoute,
   AuthenticatedRetreatsIndexRoute: AuthenticatedRetreatsIndexRoute,
+  AuthenticatedStudiosIndexRoute: AuthenticatedStudiosIndexRoute,
   AuthenticatedTasksIndexRoute: AuthenticatedTasksIndexRoute,
   AuthenticatedUsersIndexRoute: AuthenticatedUsersIndexRoute,
   AuthenticatedWorkshopsIndexRoute: AuthenticatedWorkshopsIndexRoute,
   AuthenticatedAdminUsersUserIdEditRoute:
     AuthenticatedAdminUsersUserIdEditRoute,
+  AuthenticatedCoursesCourseIdEditRoute: AuthenticatedCoursesCourseIdEditRoute,
   AuthenticatedCrmUsersUserIdEditRoute: AuthenticatedCrmUsersUserIdEditRoute,
   AuthenticatedInstructorsInstructorIdEditRoute:
     AuthenticatedInstructorsInstructorIdEditRoute,

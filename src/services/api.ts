@@ -18,6 +18,14 @@ import {
   type AdminPartnerPayload,
   type AdminPartner,
 } from '@/types/admin-partner'
+import {
+  type AdminAmenity,
+  type AdminAmenityPayload,
+  type AdminSportCard,
+  type AdminSportCardPayload,
+  type AdminStudio,
+  type AdminStudioPayload,
+} from '@/types/admin-studio'
 import { type AdminUserPayload, type AdminUser } from '@/types/admin-user'
 import { type CRMUser } from '@/types/crm-user'
 
@@ -32,6 +40,9 @@ const CRM_ADMIN_COURSES_ENDPOINT = '/crm/admin/courses'
 const CRM_ADMIN_INSTRUCTORS_ENDPOINT = '/crm/admin/instructors'
 const CRM_ADMIN_LOCATIONS_ENDPOINT = '/crm/admin/locations'
 const CRM_ADMIN_ORDERS_ENDPOINT = '/crm/admin/orders'
+const CRM_ADMIN_STUDIOS_ENDPOINT = '/crm/admin/studios'
+const CRM_ADMIN_SPORT_CARDS_ENDPOINT = '/crm/admin/sport-cards'
+const CRM_ADMIN_AMENITIES_ENDPOINT = '/crm/admin/amenities'
 
 const apiClient = axios.create({
   baseURL: API_URL,
@@ -381,6 +392,77 @@ export async function updateAdminOrder(id: string, payload: AdminOrderPayload) {
 
 export async function deleteAdminOrder(id: string) {
   await apiClient.delete(`${CRM_ADMIN_ORDERS_ENDPOINT}/${id}`)
+}
+
+export async function getAdminStudios() {
+  const { data } = await apiClient.get<AdminStudio[]>(CRM_ADMIN_STUDIOS_ENDPOINT)
+  return data
+}
+
+export async function getAdminStudio(id: string) {
+  const { data } = await apiClient.get<AdminStudio>(`${CRM_ADMIN_STUDIOS_ENDPOINT}/${id}`)
+  return data
+}
+
+export async function createAdminStudio(payload: AdminStudioPayload) {
+  const { data } = await apiClient.post<AdminStudio>(CRM_ADMIN_STUDIOS_ENDPOINT, payload)
+  return data
+}
+
+export async function updateAdminStudio(id: string, payload: AdminStudioPayload) {
+  const { data } = await apiClient.patch<AdminStudio>(
+    `${CRM_ADMIN_STUDIOS_ENDPOINT}/${id}`,
+    payload
+  )
+  return data
+}
+
+export async function deleteAdminStudio(id: string) {
+  await apiClient.delete(`${CRM_ADMIN_STUDIOS_ENDPOINT}/${id}`)
+}
+
+export async function getAdminSportCards() {
+  const { data } = await apiClient.get<AdminSportCard[]>(CRM_ADMIN_SPORT_CARDS_ENDPOINT)
+  return data
+}
+
+export async function createAdminSportCard(payload: AdminSportCardPayload) {
+  const { data } = await apiClient.post<AdminSportCard>(CRM_ADMIN_SPORT_CARDS_ENDPOINT, payload)
+  return data
+}
+
+export async function updateAdminSportCard(id: string, payload: AdminSportCardPayload) {
+  const { data } = await apiClient.patch<AdminSportCard>(
+    `${CRM_ADMIN_SPORT_CARDS_ENDPOINT}/${id}`,
+    payload
+  )
+  return data
+}
+
+export async function deleteAdminSportCard(id: string) {
+  await apiClient.delete(`${CRM_ADMIN_SPORT_CARDS_ENDPOINT}/${id}`)
+}
+
+export async function getAdminAmenities() {
+  const { data } = await apiClient.get<AdminAmenity[]>(CRM_ADMIN_AMENITIES_ENDPOINT)
+  return data
+}
+
+export async function createAdminAmenity(payload: AdminAmenityPayload) {
+  const { data } = await apiClient.post<AdminAmenity>(CRM_ADMIN_AMENITIES_ENDPOINT, payload)
+  return data
+}
+
+export async function updateAdminAmenity(id: string, payload: AdminAmenityPayload) {
+  const { data } = await apiClient.patch<AdminAmenity>(
+    `${CRM_ADMIN_AMENITIES_ENDPOINT}/${id}`,
+    payload
+  )
+  return data
+}
+
+export async function deleteAdminAmenity(id: string) {
+  await apiClient.delete(`${CRM_ADMIN_AMENITIES_ENDPOINT}/${id}`)
 }
 
 export async function getYogaStyles(): Promise<YogaStyle[]> {
