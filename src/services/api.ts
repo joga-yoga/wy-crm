@@ -7,8 +7,9 @@ import {
   type AdminInstructorPayload,
   type AdminLocation,
   type AdminLocationPayload,
-  type AdminOrder,
-  type AdminOrderPayload,
+  type AdminInquiry,
+  type AdminInquiryCreatePayload,
+  type AdminInquiryUpdatePayload,
   type CRMMe,
   type CityItem,
   type YogaStyle,
@@ -39,7 +40,8 @@ const CRM_ADMIN_WORKSHOPS_ENDPOINT = '/crm/admin/workshops'
 const CRM_ADMIN_COURSES_ENDPOINT = '/crm/admin/courses'
 const CRM_ADMIN_INSTRUCTORS_ENDPOINT = '/crm/admin/instructors'
 const CRM_ADMIN_LOCATIONS_ENDPOINT = '/crm/admin/locations'
-const CRM_ADMIN_ORDERS_ENDPOINT = '/crm/admin/orders'
+// URL path is legacy and intentionally unchanged — see T15 scope decision.
+const CRM_ADMIN_INQUIRIES_ENDPOINT = '/crm/admin/orders'
 const CRM_ADMIN_STUDIOS_ENDPOINT = '/crm/admin/studios'
 const CRM_ADMIN_SPORT_CARDS_ENDPOINT = '/crm/admin/sport-cards'
 const CRM_ADMIN_AMENITIES_ENDPOINT = '/crm/admin/amenities'
@@ -370,28 +372,28 @@ export async function deleteAdminLocation(id: string) {
   await apiClient.delete(`${CRM_ADMIN_LOCATIONS_ENDPOINT}/${id}`)
 }
 
-export async function getAdminOrders() {
-  const { data } = await apiClient.get<AdminOrder[]>(CRM_ADMIN_ORDERS_ENDPOINT)
+export async function getAdminInquiries() {
+  const { data } = await apiClient.get<AdminInquiry[]>(CRM_ADMIN_INQUIRIES_ENDPOINT)
   return data
 }
 
-export async function getAdminOrder(id: string) {
-  const { data } = await apiClient.get<AdminOrder>(`${CRM_ADMIN_ORDERS_ENDPOINT}/${id}`)
+export async function getAdminInquiry(id: string) {
+  const { data } = await apiClient.get<AdminInquiry>(`${CRM_ADMIN_INQUIRIES_ENDPOINT}/${id}`)
   return data
 }
 
-export async function createAdminOrder(payload: AdminOrderPayload) {
-  const { data } = await apiClient.post<AdminOrder>(CRM_ADMIN_ORDERS_ENDPOINT, payload)
+export async function createAdminInquiry(payload: AdminInquiryCreatePayload) {
+  const { data } = await apiClient.post<AdminInquiry>(CRM_ADMIN_INQUIRIES_ENDPOINT, payload)
   return data
 }
 
-export async function updateAdminOrder(id: string, payload: AdminOrderPayload) {
-  const { data } = await apiClient.patch<AdminOrder>(`${CRM_ADMIN_ORDERS_ENDPOINT}/${id}`, payload)
+export async function updateAdminInquiry(id: string, payload: AdminInquiryUpdatePayload) {
+  const { data } = await apiClient.patch<AdminInquiry>(`${CRM_ADMIN_INQUIRIES_ENDPOINT}/${id}`, payload)
   return data
 }
 
-export async function deleteAdminOrder(id: string) {
-  await apiClient.delete(`${CRM_ADMIN_ORDERS_ENDPOINT}/${id}`)
+export async function deleteAdminInquiry(id: string) {
+  await apiClient.delete(`${CRM_ADMIN_INQUIRIES_ENDPOINT}/${id}`)
 }
 
 export async function getAdminStudios() {

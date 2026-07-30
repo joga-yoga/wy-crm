@@ -6,6 +6,7 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { ConfigDrawer } from '@/components/config-drawer'
+import { Badge } from '@/components/ui/badge'
 import { Header } from '@/components/layout/header'
 import { Main } from '@/components/layout/main'
 import { ProfileDropdown } from '@/components/profile-dropdown'
@@ -14,26 +15,31 @@ import { ThemeSwitch } from '@/components/theme-switch'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { deleteAdminOrder, getAdminOrders } from '@/services/api'
-import { type AdminOrder } from '@/types/admin-core'
+import { deleteAdminInquiry, getAdminInquiries } from '@/services/api'
+import { type AdminInquiry } from '@/types/admin-core'
 
-const QUERY_KEY = ['admin-orders'] as const
+const QUERY_KEY = ['admin-inquiries'] as const
+
+const KIND_LABEL: Record<AdminInquiry['kind'], string> = {
+  reservation: 'Reservation',
+  question: 'Question',
+}
 
 export function OrdersListPage() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const [toDelete, setToDelete] = useState<AdminOrder | null>(null)
+  const [toDelete, setToDelete] = useState<AdminInquiry | null>(null)
 
   const { data = [], isLoading, isFetching } = useQuery({
     queryKey: QUERY_KEY,
-    queryFn: getAdminOrders,
+    queryFn: getAdminInquiries,
   })
 
   const deleteMutation = useMutation({
-    mutationFn: deleteAdminOrder,
+    mutationFn: deleteAdminInquiry,
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: QUERY_KEY })
-      toast.success('Order deleted')
+      toast.success('Inquiry deleted')
       setToDelete(null)
     },
   })
@@ -52,12 +58,12 @@ export function OrdersListPage() {
       <Main className='flex flex-1 flex-col gap-4 sm:gap-6'>
         <div className='flex flex-wrap items-end justify-between gap-2'>
           <div>
-            <h2 className='text-2xl font-bold tracking-tight'>Orders</h2>
-            <p className='text-muted-foreground'>SUPERADMIN CRUD for orders.</p>
+            <h2 className='text-2xl font-bold tracking-tight'>Inquiries</h2>
+            <p className='text-muted-foreground'>SUPERADMIN CRUD for inquiries (bookings + questions).</p>
           </div>
           <Button asChild className='space-x-1'>
             <Link to='/orders/new'>
-              <span>Add Order</span>
+              <span>Add Inquiry</span>
               <Plus size={18} />
             </Link>
           </Button>
@@ -67,10 +73,11 @@ export function OrdersListPage() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Email</TableHead>
-                <TableHead>Event ID</TableHead>
-                <TableHead>Customer Name</TableHead>
-                <TableHead>Contact</TableHead>
+                <TableHead>Author</TableHead>
+                <TableHead>Source</TableHead>
+                <TableHead>Kind</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Handled by</TableHead>
                 <TableHead className='w-28'>Actions</TableHead>
               </TableRow>
             </TableHeader>
@@ -78,7 +85,7 @@ export function OrdersListPage() {
               {isLoading || isFetching ? (
                 Array.from({ length: 5 }).map((_, idx) => (
                   <TableRow key={idx}>
-                    {Array.from({ length: 5 }).map((__, cidx) => (
+                    {Array.from({ length: 6 }).map((__, cidx) => (
                       <TableCell key={cidx}>
                         <Skeleton className='h-5 w-full max-w-[220px]' />
                       </TableCell>
@@ -92,10 +99,15 @@ export function OrdersListPage() {
                     className='cursor-pointer'
                     onClick={() => navigate({ to: '/orders/$orderId/edit', params: { orderId: item.id } })}
                   >
-                    <TableCell>{item.email}</TableCell>
-                    <TableCell>{item.event_id}</TableCell>
-                    <TableCell>{item.customer_name || '-'}</TableCell>
-                    <TableCell>{item.preferred_contact || '-'}</TableCell>
+                    <TableCell>{item.author?.email || '-'}</TableCell>
+                    <TableCell>{item.source_label || item.event_title || '-'}</TableCell>
+                    <TableCell>{KIND_LABEL[item.kind]}</TableCell>
+                    <TableCell>
+                      <Badge variant={item.status === 'handled' ? 'secondary' : 'outline'}>
+                        {item.status === 'handled' ? 'Handled' : 'Open'}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>{item.handled_by_label || '-'}</TableCell>
                     <TableCell onClick={(event) => event.stopPropagation()}>
                       <div className='flex items-center gap-2' onClick={(event) => event.stopPropagation()}>
                         <Button size='icon' variant='outline' asChild>
@@ -123,8 +135,8 @@ export function OrdersListPage() {
                 ))
               ) : (
                 <TableRow>
-                  <TableCell colSpan={5} className='h-24 text-center'>
-                    No orders found.
+                  <TableCell colSpan={6} className='h-24 text-center'>
+                    No inquiries found.
                   </TableCell>
                 </TableRow>
               )}
@@ -138,8 +150,8 @@ export function OrdersListPage() {
         onOpenChange={(open) => {
           if (!open) setToDelete(null)
         }}
-        title='Delete Order'
-        desc={toDelete ? `Delete order ${toDelete.id}?` : 'Delete order?'}
+        title='Delete Inquiry'
+        desc={toDelete ? `Delete inquiry ${toDelete.id}?` : 'Delete inquiry?'}
         destructive
         confirmText='Delete'
         isLoading={deleteMutation.isPending}
