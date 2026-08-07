@@ -32,9 +32,7 @@ import {
 type Values = {
   user_id: string
   name: string
-  description: string
   phone_number: string
-  google_place_id: string
   phone_verified: boolean
   email: string
   password: string
@@ -56,9 +54,7 @@ export function PartnerFormPage({ mode, partnerId }: PartnerFormPageProps) {
     .object({
       user_id: z.string().min(1, 'User ID is required'),
       name: z.string(),
-      description: z.string(),
       phone_number: z.string(),
-      google_place_id: z.string(),
       phone_verified: z.boolean(),
       email: z.string().trim(),
       password: z.string(),
@@ -92,9 +88,7 @@ export function PartnerFormPage({ mode, partnerId }: PartnerFormPageProps) {
     defaultValues: {
       user_id: '',
       name: '',
-      description: '',
       phone_number: '',
-      google_place_id: '',
       phone_verified: false,
       email: '',
       password: '',
@@ -120,10 +114,8 @@ export function PartnerFormPage({ mode, partnerId }: PartnerFormPageProps) {
     if (!isEdit || !partner || !adminUser) return
     form.reset({
       user_id: partner.user_id,
-      name: partner.name || '',
-      description: partner.description || '',
+      name: partner.user_name || '',
       phone_number: adminUser.phone_number || partner.phone_number || '',
-      google_place_id: partner.google_place_id || '',
       phone_verified: adminUser.phone_verified,
       email: adminUser.email,
       password: '',
@@ -188,8 +180,6 @@ export function PartnerFormPage({ mode, partnerId }: PartnerFormPageProps) {
               const partnerPayload = {
                 user_id: values.user_id,
                 name: values.name || null,
-                description: values.description || null,
-                google_place_id: values.google_place_id || null,
               }
 
               if (isEdit) {
@@ -375,7 +365,7 @@ export function PartnerFormPage({ mode, partnerId }: PartnerFormPageProps) {
                   )}
                 />
 
-                {(['name', 'description', 'google_place_id'] as const).map(
+                {(['name'] as const).map(
                   (fieldName) => (
                     <FormField
                       key={fieldName}
