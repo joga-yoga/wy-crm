@@ -13,7 +13,6 @@ import { ThemeSwitch } from '@/components/theme-switch'
 import { Button } from '@/components/ui/button'
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
-import { Textarea } from '@/components/ui/textarea'
 import { createAdminPartnerAsAdmin } from '@/services/api'
 
 const schema = z.object({
@@ -21,7 +20,6 @@ const schema = z.object({
   password: z.string().min(8, 'Password must be at least 8 characters'),
   phone_number: z.string().min(1, 'Phone is required'),
   name: z.string().min(1, 'Name is required'),
-  description: z.string(),
 })
 
 type Values = z.infer<typeof schema>
@@ -37,7 +35,6 @@ export function PartnerAdminCreatePage() {
       password: '',
       phone_number: '',
       name: '',
-      description: '',
     },
   })
 
@@ -78,7 +75,6 @@ export function PartnerAdminCreatePage() {
                 password: values.password,
                 phone_number: values.phone_number,
                 name: values.name,
-                description: values.description || null,
               })
             })}
           >
@@ -132,20 +128,6 @@ export function PartnerAdminCreatePage() {
                   <FormLabel>Name</FormLabel>
                   <FormControl>
                     <Input {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            <FormField
-              control={form.control}
-              name='description'
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Description</FormLabel>
-                  <FormControl>
-                    <Textarea {...field} value={field.value} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
