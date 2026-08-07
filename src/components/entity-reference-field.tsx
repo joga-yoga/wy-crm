@@ -103,7 +103,7 @@ export function EntityReferenceField({
     if (entityType === 'partner') {
       return partners.map((partner) => ({
         id: partner.id,
-        label: partner.name || partner.id,
+        label: partner.user_name || partner.id,
         description: partner.user_id,
       }))
     }

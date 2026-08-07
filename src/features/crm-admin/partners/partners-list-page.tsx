@@ -95,7 +95,7 @@ export function PartnersListPage() {
                     className='cursor-pointer'
                     onClick={() => navigate({ to: '/partners/$partnerId/edit', params: { partnerId: item.id } })}
                   >
-                    <TableCell>{item.name || '-'}</TableCell>
+                    <TableCell>{item.user_name || '-'}</TableCell>
                     <TableCell>{item.user_id}</TableCell>
                     <TableCell>{item.phone_number || '-'}</TableCell>
                     <TableCell onClick={(event) => event.stopPropagation()}>
@@ -146,7 +146,7 @@ export function PartnersListPage() {
           if (!open) setToDelete(null)
         }}
         title='Delete Partner'
-        desc={toDelete ? `Delete ${toDelete.name || toDelete.id}?` : 'Delete partner?'}
+        desc={toDelete ? `Delete ${toDelete.user_name || toDelete.id}?` : 'Delete partner?'}
         destructive
         confirmText='Delete'
         isLoading={deleteMutation.isPending}
