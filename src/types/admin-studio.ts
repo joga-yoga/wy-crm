@@ -75,7 +75,6 @@ export interface AdminStudio {
   partner_links: AdminStudioPartnerLink[]
   instructor_links: AdminStudioInstructorLink[]
   amenity_ids: string[]
-  yoga_style_ids: string[]
   created_at: string
   updated_at: string
 }
