@@ -315,8 +315,25 @@ export async function updateAdminInstructor(id: string, payload: AdminInstructor
   return data
 }
 
-export async function deleteAdminInstructor(id: string) {
-  await apiClient.delete(`${CRM_ADMIN_INSTRUCTORS_ENDPOINT}/${id}`)
+/** Counts of what still references an instructor, returned in the 409 detail. */
+export type InstructorDeleteBlockers = Partial<
+  Record<'events' | 'occurrences' | 'schedules' | 'classes', number>
+>
+
+/**
+ * Delete an instructor. Rejects with 409 when the profile still teaches, unless `force`
+ * is set — force detaches it from every class first, keeping the classes and bookings.
+ */
+export async function deleteAdminInstructor({
+  id,
+  force = false,
+}: {
+  id: string
+  force?: boolean
+}) {
+  await apiClient.delete(`${CRM_ADMIN_INSTRUCTORS_ENDPOINT}/${id}`, {
+    params: force ? { force: true } : undefined,
+  })
 }
 
 export async function resolveAdminInstructor(payload: {

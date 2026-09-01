@@ -14,8 +14,30 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { deleteAdminInstructor, getAdminInstructors } from '@/services/api'
+import {
+  deleteAdminInstructor,
+  getAdminInstructors,
+  type InstructorDeleteBlockers,
+} from '@/services/api'
 import { type AdminInstructor } from '@/types/admin-core'
+
+const BLOCKER_LABELS: Record<string, string> = {
+  events: 'event',
+  occurrences: 'class',
+  schedules: 'schedule',
+  classes: 'class template',
+}
+
+/** "3 events, 1 class template" — only the kinds that actually have a count. */
+function describeBlockers(blockers: InstructorDeleteBlockers): string {
+  const parts = Object.entries(blockers)
+    .filter(([, count]) => count > 0)
+    .map(([kind, count]) => {
+      const label = BLOCKER_LABELS[kind] ?? kind
+      return `${count} ${label}${count === 1 ? '' : 's'}`
+    })
+  return parts.length > 0 ? parts.join(', ') : 'active classes'
+}
 
 const CLAIM_STATUS_VARIANTS: Record<string, 'default' | 'secondary' | 'outline'> = {
   claimed: 'default',
@@ -39,6 +61,8 @@ export function InstructorsListPage() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [toDelete, setToDelete] = useState<AdminInstructor | null>(null)
+  // Set when the API refuses the delete; switches the dialog into force mode.
+  const [blockers, setBlockers] = useState<InstructorDeleteBlockers | null>(null)
 
   const { data = [], isLoading, isFetching } = useQuery({
     queryKey: QUERY_KEY,
@@ -51,6 +75,20 @@ export function InstructorsListPage() {
       await queryClient.invalidateQueries({ queryKey: QUERY_KEY })
       toast.success('Instructor deleted')
       setToDelete(null)
+      setBlockers(null)
+    },
+    onError: (error: unknown) => {
+      const response = (
+        error as { response?: { status?: number; data?: { detail?: unknown } } }
+      )?.response
+      const detail = response?.data?.detail
+      // 409 is not a failure to report and dismiss — it is the prompt to confirm a force
+      // delete, so keep the dialog open and re-label it.
+      if (response?.status === 409 && typeof detail === 'object' && detail) {
+        setBlockers((detail as { blockers?: InstructorDeleteBlockers }).blockers ?? {})
+        return
+      }
+      toast.error('Failed to delete instructor')
     },
   })
 
@@ -156,16 +194,25 @@ export function InstructorsListPage() {
       <ConfirmDialog
         open={Boolean(toDelete)}
         onOpenChange={(open) => {
-          if (!open) setToDelete(null)
+          if (!open) {
+            setToDelete(null)
+            setBlockers(null)
+          }
         }}
-        title='Delete Instructor'
-        desc={toDelete ? `Delete ${toDelete.name}?` : 'Delete instructor?'}
+        title={blockers ? 'Instructor Still Teaches' : 'Delete Instructor'}
+        desc={
+          blockers
+            ? `${toDelete?.name ?? 'This instructor'} is still assigned to ${describeBlockers(blockers)}. Forcing the delete detaches them from those — the classes and their bookings stay, only the attribution is lost.`
+            : toDelete
+              ? `Delete ${toDelete.name}?`
+              : 'Delete instructor?'
+        }
         destructive
-        confirmText='Delete'
+        confirmText={blockers ? 'Force Delete' : 'Delete'}
         isLoading={deleteMutation.isPending}
         handleConfirm={() => {
           if (!toDelete) return
-          deleteMutation.mutate(toDelete.id)
+          deleteMutation.mutate({ id: toDelete.id, force: blockers !== null })
         }}
       />
     </>
