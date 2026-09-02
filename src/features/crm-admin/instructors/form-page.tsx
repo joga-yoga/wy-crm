@@ -95,7 +95,11 @@ export function InstructorFormPage({ mode, instructorId }: InstructorFormPagePro
       description: '',
       short_bio: '',
       image_id: '',
-      languages: [],
+      // WY-69: Polski is preselected on create so the common case needs no action. The edit
+      // branch stays empty and is overwritten by `form.reset(...)` from the loaded instructor
+      // a few lines below — seeding it there would show Polski for an instructor who has
+      // none, and save it if the admin touched anything else.
+      languages: isEdit ? [] : ['pl'],
       cities: [],
       photo_ids: [],
       certificates: [],
