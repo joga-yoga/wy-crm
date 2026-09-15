@@ -1,6 +1,7 @@
 import {
   Bell,
   LayoutDashboard,
+  MapPinned,
   Monitor,
   Building2,
   Palette,
@@ -80,6 +81,16 @@ export const sidebarData: SidebarData = {
           url: '/studios',
           icon: Building2,
           superadminOnly: true,
+        },
+        {
+          title: 'Studio directory',
+          icon: MapPinned,
+          superadminOnly: true,
+          items: [
+            { title: 'Listings', url: '/directory' },
+            { title: 'Cities', url: '/directory/cities' },
+            { title: 'Removal requests', url: '/directory/removal-requests' },
+          ],
         },
         {
           title: 'Locations',

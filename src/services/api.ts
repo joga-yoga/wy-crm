@@ -1,5 +1,4 @@
 import axios from 'axios'
-import { useAuthStore } from '@/stores/auth-store'
 import {
   type AdminEvent,
   type AdminEventPayload,
@@ -15,6 +14,17 @@ import {
   type YogaStyle,
 } from '@/types/admin-core'
 import {
+  type DirectoryCategoryOption,
+  type DirectoryCity,
+  type DirectoryCityUpdatePayload,
+  type DirectoryListingDetail,
+  type DirectoryListingPage,
+  type DirectoryListingsParams,
+  type DirectoryListingUpdatePayload,
+  type DirectoryRemovalRequest,
+  type DirectoryRemovalStatus,
+} from '@/types/admin-directory'
+import {
   type AdminPartnerCreateAsAdminPayload,
   type AdminPartnerPayload,
   type AdminPartner,
@@ -29,6 +39,7 @@ import {
 } from '@/types/admin-studio'
 import { type AdminUserPayload, type AdminUser } from '@/types/admin-user'
 import { type CRMUser } from '@/types/crm-user'
+import { useAuthStore } from '@/stores/auth-store'
 
 const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8000'
 const CRM_USERS_ENDPOINT = '/crm/users'
@@ -45,6 +56,7 @@ const CRM_ADMIN_INQUIRIES_ENDPOINT = '/crm/admin/orders'
 const CRM_ADMIN_STUDIOS_ENDPOINT = '/crm/admin/studios'
 const CRM_ADMIN_SPORT_CARDS_ENDPOINT = '/crm/admin/sport-cards'
 const CRM_ADMIN_AMENITIES_ENDPOINT = '/crm/admin/amenities'
+const CRM_ADMIN_DIRECTORY_ENDPOINT = '/crm/admin/directory'
 
 const apiClient = axios.create({
   baseURL: API_URL,
@@ -124,12 +136,17 @@ export async function getAdminUsers() {
 }
 
 export async function getAdminUser(id: AdminUser['id']) {
-  const { data } = await apiClient.get<AdminUser>(`${CRM_ADMIN_USERS_ENDPOINT}/${id}`)
+  const { data } = await apiClient.get<AdminUser>(
+    `${CRM_ADMIN_USERS_ENDPOINT}/${id}`
+  )
   return data
 }
 
 export async function createAdminUser(payload: AdminUserPayload) {
-  const { data } = await apiClient.post<AdminUser>(CRM_ADMIN_USERS_ENDPOINT, payload)
+  const { data } = await apiClient.post<AdminUser>(
+    CRM_ADMIN_USERS_ENDPOINT,
+    payload
+  )
   return data
 }
 
@@ -156,7 +173,9 @@ export async function getAdminPartners() {
 }
 
 export async function getAdminPartner(id: AdminPartner['id']) {
-  const { data } = await apiClient.get<AdminPartner>(`${CRM_ADMIN_PARTNERS_ENDPOINT}/${id}`)
+  const { data } = await apiClient.get<AdminPartner>(
+    `${CRM_ADMIN_PARTNERS_ENDPOINT}/${id}`
+  )
   return data
 }
 
@@ -168,7 +187,9 @@ export async function createAdminPartner(payload: AdminPartnerPayload) {
   return data
 }
 
-export async function createAdminPartnerAsAdmin(payload: AdminPartnerCreateAsAdminPayload) {
+export async function createAdminPartnerAsAdmin(
+  payload: AdminPartnerCreateAsAdminPayload
+) {
   const { data } = await apiClient.post<AdminPartner>(
     `${CRM_ADMIN_PARTNERS_ENDPOINT}/create-as-admin`,
     payload
@@ -192,25 +213,35 @@ export async function deleteAdminPartner(id: AdminPartner['id']) {
 }
 
 export async function getAdminRetreats() {
-  const { data } = await apiClient.get<AdminEvent[]>(CRM_ADMIN_RETREATS_ENDPOINT)
+  const { data } = await apiClient.get<AdminEvent[]>(
+    CRM_ADMIN_RETREATS_ENDPOINT
+  )
   return data
 }
 
 export async function getAdminRetreat(id: string) {
-  const { data } = await apiClient.get<AdminEvent>(`${CRM_ADMIN_RETREATS_ENDPOINT}/${id}`)
+  const { data } = await apiClient.get<AdminEvent>(
+    `${CRM_ADMIN_RETREATS_ENDPOINT}/${id}`
+  )
   return data
 }
 
 export async function createAdminRetreat(payload: AdminEventPayload) {
   const { organizer_id, ...rest } = payload
-  const { data } = await apiClient.post<AdminEvent>(CRM_ADMIN_RETREATS_ENDPOINT, {
-    ...rest,
-    partner_id: payload.partner_id ?? organizer_id,
-  })
+  const { data } = await apiClient.post<AdminEvent>(
+    CRM_ADMIN_RETREATS_ENDPOINT,
+    {
+      ...rest,
+      partner_id: payload.partner_id ?? organizer_id,
+    }
+  )
   return data
 }
 
-export async function updateAdminRetreat(id: string, payload: AdminEventPayload) {
+export async function updateAdminRetreat(
+  id: string,
+  payload: AdminEventPayload
+) {
   const { organizer_id, ...rest } = payload
   const { data } = await apiClient.patch<AdminEvent>(
     `${CRM_ADMIN_RETREATS_ENDPOINT}/${id}`,
@@ -224,25 +255,35 @@ export async function deleteAdminRetreat(id: string) {
 }
 
 export async function getAdminWorkshops() {
-  const { data } = await apiClient.get<AdminEvent[]>(CRM_ADMIN_WORKSHOPS_ENDPOINT)
+  const { data } = await apiClient.get<AdminEvent[]>(
+    CRM_ADMIN_WORKSHOPS_ENDPOINT
+  )
   return data
 }
 
 export async function getAdminWorkshop(id: string) {
-  const { data } = await apiClient.get<AdminEvent>(`${CRM_ADMIN_WORKSHOPS_ENDPOINT}/${id}`)
+  const { data } = await apiClient.get<AdminEvent>(
+    `${CRM_ADMIN_WORKSHOPS_ENDPOINT}/${id}`
+  )
   return data
 }
 
 export async function createAdminWorkshop(payload: AdminEventPayload) {
   const { organizer_id, ...rest } = payload
-  const { data } = await apiClient.post<AdminEvent>(CRM_ADMIN_WORKSHOPS_ENDPOINT, {
-    ...rest,
-    partner_id: payload.partner_id ?? organizer_id,
-  })
+  const { data } = await apiClient.post<AdminEvent>(
+    CRM_ADMIN_WORKSHOPS_ENDPOINT,
+    {
+      ...rest,
+      partner_id: payload.partner_id ?? organizer_id,
+    }
+  )
   return data
 }
 
-export async function updateAdminWorkshop(id: string, payload: AdminEventPayload) {
+export async function updateAdminWorkshop(
+  id: string,
+  payload: AdminEventPayload
+) {
   const { organizer_id, ...rest } = payload
   const { data } = await apiClient.patch<AdminEvent>(
     `${CRM_ADMIN_WORKSHOPS_ENDPOINT}/${id}`,
@@ -261,20 +302,28 @@ export async function getAdminCourses() {
 }
 
 export async function getAdminCourse(id: string) {
-  const { data } = await apiClient.get<AdminEvent>(`${CRM_ADMIN_COURSES_ENDPOINT}/${id}`)
+  const { data } = await apiClient.get<AdminEvent>(
+    `${CRM_ADMIN_COURSES_ENDPOINT}/${id}`
+  )
   return data
 }
 
 export async function createAdminCourse(payload: AdminEventPayload) {
   const { organizer_id, ...rest } = payload
-  const { data } = await apiClient.post<AdminEvent>(CRM_ADMIN_COURSES_ENDPOINT, {
-    ...rest,
-    partner_id: payload.partner_id ?? organizer_id,
-  })
+  const { data } = await apiClient.post<AdminEvent>(
+    CRM_ADMIN_COURSES_ENDPOINT,
+    {
+      ...rest,
+      partner_id: payload.partner_id ?? organizer_id,
+    }
+  )
   return data
 }
 
-export async function updateAdminCourse(id: string, payload: AdminEventPayload) {
+export async function updateAdminCourse(
+  id: string,
+  payload: AdminEventPayload
+) {
   const { organizer_id, ...rest } = payload
   const { data } = await apiClient.patch<AdminEvent>(
     `${CRM_ADMIN_COURSES_ENDPOINT}/${id}`,
@@ -288,25 +337,35 @@ export async function deleteAdminCourse(id: string) {
 }
 
 export async function getAdminInstructors() {
-  const { data } = await apiClient.get<AdminInstructor[]>(CRM_ADMIN_INSTRUCTORS_ENDPOINT)
+  const { data } = await apiClient.get<AdminInstructor[]>(
+    CRM_ADMIN_INSTRUCTORS_ENDPOINT
+  )
   return data
 }
 
 export async function getAdminInstructor(id: string) {
-  const { data } = await apiClient.get<AdminInstructor>(`${CRM_ADMIN_INSTRUCTORS_ENDPOINT}/${id}`)
+  const { data } = await apiClient.get<AdminInstructor>(
+    `${CRM_ADMIN_INSTRUCTORS_ENDPOINT}/${id}`
+  )
   return data
 }
 
 export async function createAdminInstructor(payload: AdminInstructorPayload) {
   const { organizer_id, ...rest } = payload
-  const { data } = await apiClient.post<AdminInstructor>(CRM_ADMIN_INSTRUCTORS_ENDPOINT, {
-    ...rest,
-    partner_id: payload.partner_id ?? organizer_id,
-  })
+  const { data } = await apiClient.post<AdminInstructor>(
+    CRM_ADMIN_INSTRUCTORS_ENDPOINT,
+    {
+      ...rest,
+      partner_id: payload.partner_id ?? organizer_id,
+    }
+  )
   return data
 }
 
-export async function updateAdminInstructor(id: string, payload: AdminInstructorPayload) {
+export async function updateAdminInstructor(
+  id: string,
+  payload: AdminInstructorPayload
+) {
   const { organizer_id, ...rest } = payload
   const { data } = await apiClient.patch<AdminInstructor>(
     `${CRM_ADMIN_INSTRUCTORS_ENDPOINT}/${id}`,
@@ -342,41 +401,51 @@ export async function resolveAdminInstructor(payload: {
   partner_id: string
   event_id?: string | null
 }) {
-  const { data } = await apiClient.post<{ instructor_id: string; claim_status: string }>(
-    `${CRM_ADMIN_INSTRUCTORS_ENDPOINT}/resolve`,
-    payload,
-  )
+  const { data } = await apiClient.post<{
+    instructor_id: string
+    claim_status: string
+  }>(`${CRM_ADMIN_INSTRUCTORS_ENDPOINT}/resolve`, payload)
   return data
 }
 
 export async function attachEmailToAdminInstructor(id: string, email: string) {
   const { data } = await apiClient.post<AdminInstructor>(
     `${CRM_ADMIN_INSTRUCTORS_ENDPOINT}/${id}/email`,
-    { email },
+    { email }
   )
   return data
 }
 
 export async function getAdminLocations() {
-  const { data } = await apiClient.get<AdminLocation[]>(CRM_ADMIN_LOCATIONS_ENDPOINT)
+  const { data } = await apiClient.get<AdminLocation[]>(
+    CRM_ADMIN_LOCATIONS_ENDPOINT
+  )
   return data
 }
 
 export async function getAdminLocation(id: string) {
-  const { data } = await apiClient.get<AdminLocation>(`${CRM_ADMIN_LOCATIONS_ENDPOINT}/${id}`)
+  const { data } = await apiClient.get<AdminLocation>(
+    `${CRM_ADMIN_LOCATIONS_ENDPOINT}/${id}`
+  )
   return data
 }
 
 export async function createAdminLocation(payload: AdminLocationPayload) {
   const { organizer_id, ...rest } = payload
-  const { data } = await apiClient.post<AdminLocation>(CRM_ADMIN_LOCATIONS_ENDPOINT, {
-    ...rest,
-    partner_id: payload.partner_id ?? organizer_id,
-  })
+  const { data } = await apiClient.post<AdminLocation>(
+    CRM_ADMIN_LOCATIONS_ENDPOINT,
+    {
+      ...rest,
+      partner_id: payload.partner_id ?? organizer_id,
+    }
+  )
   return data
 }
 
-export async function updateAdminLocation(id: string, payload: AdminLocationPayload) {
+export async function updateAdminLocation(
+  id: string,
+  payload: AdminLocationPayload
+) {
   const { organizer_id, ...rest } = payload
   const { data } = await apiClient.patch<AdminLocation>(
     `${CRM_ADMIN_LOCATIONS_ENDPOINT}/${id}`,
@@ -390,22 +459,35 @@ export async function deleteAdminLocation(id: string) {
 }
 
 export async function getAdminInquiries() {
-  const { data } = await apiClient.get<AdminInquiry[]>(CRM_ADMIN_INQUIRIES_ENDPOINT)
+  const { data } = await apiClient.get<AdminInquiry[]>(
+    CRM_ADMIN_INQUIRIES_ENDPOINT
+  )
   return data
 }
 
 export async function getAdminInquiry(id: string) {
-  const { data } = await apiClient.get<AdminInquiry>(`${CRM_ADMIN_INQUIRIES_ENDPOINT}/${id}`)
+  const { data } = await apiClient.get<AdminInquiry>(
+    `${CRM_ADMIN_INQUIRIES_ENDPOINT}/${id}`
+  )
   return data
 }
 
 export async function createAdminInquiry(payload: AdminInquiryCreatePayload) {
-  const { data } = await apiClient.post<AdminInquiry>(CRM_ADMIN_INQUIRIES_ENDPOINT, payload)
+  const { data } = await apiClient.post<AdminInquiry>(
+    CRM_ADMIN_INQUIRIES_ENDPOINT,
+    payload
+  )
   return data
 }
 
-export async function updateAdminInquiry(id: string, payload: AdminInquiryUpdatePayload) {
-  const { data } = await apiClient.patch<AdminInquiry>(`${CRM_ADMIN_INQUIRIES_ENDPOINT}/${id}`, payload)
+export async function updateAdminInquiry(
+  id: string,
+  payload: AdminInquiryUpdatePayload
+) {
+  const { data } = await apiClient.patch<AdminInquiry>(
+    `${CRM_ADMIN_INQUIRIES_ENDPOINT}/${id}`,
+    payload
+  )
   return data
 }
 
@@ -414,21 +496,31 @@ export async function deleteAdminInquiry(id: string) {
 }
 
 export async function getAdminStudios() {
-  const { data } = await apiClient.get<AdminStudio[]>(CRM_ADMIN_STUDIOS_ENDPOINT)
+  const { data } = await apiClient.get<AdminStudio[]>(
+    CRM_ADMIN_STUDIOS_ENDPOINT
+  )
   return data
 }
 
 export async function getAdminStudio(id: string) {
-  const { data } = await apiClient.get<AdminStudio>(`${CRM_ADMIN_STUDIOS_ENDPOINT}/${id}`)
+  const { data } = await apiClient.get<AdminStudio>(
+    `${CRM_ADMIN_STUDIOS_ENDPOINT}/${id}`
+  )
   return data
 }
 
 export async function createAdminStudio(payload: AdminStudioPayload) {
-  const { data } = await apiClient.post<AdminStudio>(CRM_ADMIN_STUDIOS_ENDPOINT, payload)
+  const { data } = await apiClient.post<AdminStudio>(
+    CRM_ADMIN_STUDIOS_ENDPOINT,
+    payload
+  )
   return data
 }
 
-export async function updateAdminStudio(id: string, payload: AdminStudioPayload) {
+export async function updateAdminStudio(
+  id: string,
+  payload: AdminStudioPayload
+) {
   const { data } = await apiClient.patch<AdminStudio>(
     `${CRM_ADMIN_STUDIOS_ENDPOINT}/${id}`,
     payload
@@ -441,16 +533,24 @@ export async function deleteAdminStudio(id: string) {
 }
 
 export async function getAdminSportCards() {
-  const { data } = await apiClient.get<AdminSportCard[]>(CRM_ADMIN_SPORT_CARDS_ENDPOINT)
+  const { data } = await apiClient.get<AdminSportCard[]>(
+    CRM_ADMIN_SPORT_CARDS_ENDPOINT
+  )
   return data
 }
 
 export async function createAdminSportCard(payload: AdminSportCardPayload) {
-  const { data } = await apiClient.post<AdminSportCard>(CRM_ADMIN_SPORT_CARDS_ENDPOINT, payload)
+  const { data } = await apiClient.post<AdminSportCard>(
+    CRM_ADMIN_SPORT_CARDS_ENDPOINT,
+    payload
+  )
   return data
 }
 
-export async function updateAdminSportCard(id: string, payload: AdminSportCardPayload) {
+export async function updateAdminSportCard(
+  id: string,
+  payload: AdminSportCardPayload
+) {
   const { data } = await apiClient.patch<AdminSportCard>(
     `${CRM_ADMIN_SPORT_CARDS_ENDPOINT}/${id}`,
     payload
@@ -463,16 +563,24 @@ export async function deleteAdminSportCard(id: string) {
 }
 
 export async function getAdminAmenities() {
-  const { data } = await apiClient.get<AdminAmenity[]>(CRM_ADMIN_AMENITIES_ENDPOINT)
+  const { data } = await apiClient.get<AdminAmenity[]>(
+    CRM_ADMIN_AMENITIES_ENDPOINT
+  )
   return data
 }
 
 export async function createAdminAmenity(payload: AdminAmenityPayload) {
-  const { data } = await apiClient.post<AdminAmenity>(CRM_ADMIN_AMENITIES_ENDPOINT, payload)
+  const { data } = await apiClient.post<AdminAmenity>(
+    CRM_ADMIN_AMENITIES_ENDPOINT,
+    payload
+  )
   return data
 }
 
-export async function updateAdminAmenity(id: string, payload: AdminAmenityPayload) {
+export async function updateAdminAmenity(
+  id: string,
+  payload: AdminAmenityPayload
+) {
   const { data } = await apiClient.patch<AdminAmenity>(
     `${CRM_ADMIN_AMENITIES_ENDPOINT}/${id}`,
     payload
@@ -490,6 +598,80 @@ export async function getYogaStyles(): Promise<YogaStyle[]> {
 }
 
 export async function searchPlaces(q: string): Promise<CityItem[]> {
-  const { data } = await apiClient.get<CityItem[]>('/places/search', { params: { q } })
+  const { data } = await apiClient.get<CityItem[]>('/places/search', {
+    params: { q },
+  })
+  return data
+}
+
+export async function getDirectoryListings(params: DirectoryListingsParams) {
+  const { data } = await apiClient.get<DirectoryListingPage>(
+    `${CRM_ADMIN_DIRECTORY_ENDPOINT}/listings`,
+    { params }
+  )
+  return data
+}
+
+export async function getDirectoryListing(externalId: string) {
+  const { data } = await apiClient.get<DirectoryListingDetail>(
+    `${CRM_ADMIN_DIRECTORY_ENDPOINT}/listings/${encodeURIComponent(externalId)}`
+  )
+  return data
+}
+
+export async function updateDirectoryListing(
+  externalId: string,
+  payload: DirectoryListingUpdatePayload
+) {
+  const { data } = await apiClient.patch<DirectoryListingDetail>(
+    `${CRM_ADMIN_DIRECTORY_ENDPOINT}/listings/${encodeURIComponent(externalId)}`,
+    payload
+  )
+  return data
+}
+
+export async function getDirectoryCategories() {
+  const { data } = await apiClient.get<DirectoryCategoryOption[]>(
+    `${CRM_ADMIN_DIRECTORY_ENDPOINT}/categories`
+  )
+  return data
+}
+
+export async function getDirectoryCities() {
+  const { data } = await apiClient.get<DirectoryCity[]>(
+    `${CRM_ADMIN_DIRECTORY_ENDPOINT}/cities`
+  )
+  return data
+}
+
+export async function updateDirectoryCity(
+  slug: string,
+  payload: DirectoryCityUpdatePayload
+) {
+  const { data } = await apiClient.patch<DirectoryCity>(
+    `${CRM_ADMIN_DIRECTORY_ENDPOINT}/cities/${encodeURIComponent(slug)}`,
+    payload
+  )
+  return data
+}
+
+export async function getDirectoryRemovalRequests(
+  status?: DirectoryRemovalStatus
+) {
+  const { data } = await apiClient.get<DirectoryRemovalRequest[]>(
+    `${CRM_ADMIN_DIRECTORY_ENDPOINT}/removal-requests`,
+    { params: status ? { status } : undefined }
+  )
+  return data
+}
+
+export async function updateDirectoryRemovalRequest(
+  id: string,
+  status: DirectoryRemovalStatus
+) {
+  const { data } = await apiClient.patch<DirectoryRemovalRequest>(
+    `${CRM_ADMIN_DIRECTORY_ENDPOINT}/removal-requests/${id}`,
+    { status }
+  )
   return data
 }

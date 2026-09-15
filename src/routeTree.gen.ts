@@ -36,6 +36,7 @@ import { Route as AuthenticatedOrdersIndexRouteImport } from './routes/_authenti
 import { Route as AuthenticatedLocationsIndexRouteImport } from './routes/_authenticated/locations/index'
 import { Route as AuthenticatedInstructorsIndexRouteImport } from './routes/_authenticated/instructors/index'
 import { Route as AuthenticatedHelpCenterIndexRouteImport } from './routes/_authenticated/help-center/index'
+import { Route as AuthenticatedDirectoryIndexRouteImport } from './routes/_authenticated/directory/index'
 import { Route as AuthenticatedCrmUsersIndexRouteImport } from './routes/_authenticated/crm-users/index'
 import { Route as AuthenticatedCoursesIndexRouteImport } from './routes/_authenticated/courses/index'
 import { Route as AuthenticatedChatsIndexRouteImport } from './routes/_authenticated/chats/index'
@@ -56,6 +57,9 @@ import { Route as AuthenticatedOrdersNewRouteImport } from './routes/_authentica
 import { Route as AuthenticatedLocationsNewRouteImport } from './routes/_authenticated/locations/new'
 import { Route as AuthenticatedInstructorsNewRouteImport } from './routes/_authenticated/instructors/new'
 import { Route as AuthenticatedErrorsErrorRouteImport } from './routes/_authenticated/errors/$error'
+import { Route as AuthenticatedDirectoryRemovalRequestsRouteImport } from './routes/_authenticated/directory/removal-requests'
+import { Route as AuthenticatedDirectoryCitiesRouteImport } from './routes/_authenticated/directory/cities'
+import { Route as AuthenticatedDirectoryExternalIdRouteImport } from './routes/_authenticated/directory/$externalId'
 import { Route as AuthenticatedCrmUsersNewRouteImport } from './routes/_authenticated/crm-users/new'
 import { Route as AuthenticatedCoursesNewRouteImport } from './routes/_authenticated/courses/new'
 import { Route as AuthenticatedAdminUsersNewRouteImport } from './routes/_authenticated/admin-users/new'
@@ -211,6 +215,12 @@ const AuthenticatedHelpCenterIndexRoute =
     path: '/help-center/',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedDirectoryIndexRoute =
+  AuthenticatedDirectoryIndexRouteImport.update({
+    id: '/directory/',
+    path: '/directory/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedCrmUsersIndexRoute =
   AuthenticatedCrmUsersIndexRouteImport.update({
     id: '/crm-users/',
@@ -326,6 +336,24 @@ const AuthenticatedErrorsErrorRoute =
     path: '/errors/$error',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedDirectoryRemovalRequestsRoute =
+  AuthenticatedDirectoryRemovalRequestsRouteImport.update({
+    id: '/directory/removal-requests',
+    path: '/directory/removal-requests',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedDirectoryCitiesRoute =
+  AuthenticatedDirectoryCitiesRouteImport.update({
+    id: '/directory/cities',
+    path: '/directory/cities',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedDirectoryExternalIdRoute =
+  AuthenticatedDirectoryExternalIdRouteImport.update({
+    id: '/directory/$externalId',
+    path: '/directory/$externalId',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedCrmUsersNewRoute =
   AuthenticatedCrmUsersNewRouteImport.update({
     id: '/crm-users/new',
@@ -415,6 +443,9 @@ export interface FileRoutesByFullPath {
   '/admin-users/new': typeof AuthenticatedAdminUsersNewRoute
   '/courses/new': typeof AuthenticatedCoursesNewRoute
   '/crm-users/new': typeof AuthenticatedCrmUsersNewRoute
+  '/directory/$externalId': typeof AuthenticatedDirectoryExternalIdRoute
+  '/directory/cities': typeof AuthenticatedDirectoryCitiesRoute
+  '/directory/removal-requests': typeof AuthenticatedDirectoryRemovalRequestsRoute
   '/errors/$error': typeof AuthenticatedErrorsErrorRoute
   '/instructors/new': typeof AuthenticatedInstructorsNewRoute
   '/locations/new': typeof AuthenticatedLocationsNewRoute
@@ -435,6 +466,7 @@ export interface FileRoutesByFullPath {
   '/chats/': typeof AuthenticatedChatsIndexRoute
   '/courses/': typeof AuthenticatedCoursesIndexRoute
   '/crm-users/': typeof AuthenticatedCrmUsersIndexRoute
+  '/directory/': typeof AuthenticatedDirectoryIndexRoute
   '/help-center/': typeof AuthenticatedHelpCenterIndexRoute
   '/instructors/': typeof AuthenticatedInstructorsIndexRoute
   '/locations/': typeof AuthenticatedLocationsIndexRoute
@@ -472,6 +504,9 @@ export interface FileRoutesByTo {
   '/admin-users/new': typeof AuthenticatedAdminUsersNewRoute
   '/courses/new': typeof AuthenticatedCoursesNewRoute
   '/crm-users/new': typeof AuthenticatedCrmUsersNewRoute
+  '/directory/$externalId': typeof AuthenticatedDirectoryExternalIdRoute
+  '/directory/cities': typeof AuthenticatedDirectoryCitiesRoute
+  '/directory/removal-requests': typeof AuthenticatedDirectoryRemovalRequestsRoute
   '/errors/$error': typeof AuthenticatedErrorsErrorRoute
   '/instructors/new': typeof AuthenticatedInstructorsNewRoute
   '/locations/new': typeof AuthenticatedLocationsNewRoute
@@ -492,6 +527,7 @@ export interface FileRoutesByTo {
   '/chats': typeof AuthenticatedChatsIndexRoute
   '/courses': typeof AuthenticatedCoursesIndexRoute
   '/crm-users': typeof AuthenticatedCrmUsersIndexRoute
+  '/directory': typeof AuthenticatedDirectoryIndexRoute
   '/help-center': typeof AuthenticatedHelpCenterIndexRoute
   '/instructors': typeof AuthenticatedInstructorsIndexRoute
   '/locations': typeof AuthenticatedLocationsIndexRoute
@@ -534,6 +570,9 @@ export interface FileRoutesById {
   '/_authenticated/admin-users/new': typeof AuthenticatedAdminUsersNewRoute
   '/_authenticated/courses/new': typeof AuthenticatedCoursesNewRoute
   '/_authenticated/crm-users/new': typeof AuthenticatedCrmUsersNewRoute
+  '/_authenticated/directory/$externalId': typeof AuthenticatedDirectoryExternalIdRoute
+  '/_authenticated/directory/cities': typeof AuthenticatedDirectoryCitiesRoute
+  '/_authenticated/directory/removal-requests': typeof AuthenticatedDirectoryRemovalRequestsRoute
   '/_authenticated/errors/$error': typeof AuthenticatedErrorsErrorRoute
   '/_authenticated/instructors/new': typeof AuthenticatedInstructorsNewRoute
   '/_authenticated/locations/new': typeof AuthenticatedLocationsNewRoute
@@ -554,6 +593,7 @@ export interface FileRoutesById {
   '/_authenticated/chats/': typeof AuthenticatedChatsIndexRoute
   '/_authenticated/courses/': typeof AuthenticatedCoursesIndexRoute
   '/_authenticated/crm-users/': typeof AuthenticatedCrmUsersIndexRoute
+  '/_authenticated/directory/': typeof AuthenticatedDirectoryIndexRoute
   '/_authenticated/help-center/': typeof AuthenticatedHelpCenterIndexRoute
   '/_authenticated/instructors/': typeof AuthenticatedInstructorsIndexRoute
   '/_authenticated/locations/': typeof AuthenticatedLocationsIndexRoute
@@ -594,6 +634,9 @@ export interface FileRouteTypes {
     | '/admin-users/new'
     | '/courses/new'
     | '/crm-users/new'
+    | '/directory/$externalId'
+    | '/directory/cities'
+    | '/directory/removal-requests'
     | '/errors/$error'
     | '/instructors/new'
     | '/locations/new'
@@ -614,6 +657,7 @@ export interface FileRouteTypes {
     | '/chats/'
     | '/courses/'
     | '/crm-users/'
+    | '/directory/'
     | '/help-center/'
     | '/instructors/'
     | '/locations/'
@@ -651,6 +695,9 @@ export interface FileRouteTypes {
     | '/admin-users/new'
     | '/courses/new'
     | '/crm-users/new'
+    | '/directory/$externalId'
+    | '/directory/cities'
+    | '/directory/removal-requests'
     | '/errors/$error'
     | '/instructors/new'
     | '/locations/new'
@@ -671,6 +718,7 @@ export interface FileRouteTypes {
     | '/chats'
     | '/courses'
     | '/crm-users'
+    | '/directory'
     | '/help-center'
     | '/instructors'
     | '/locations'
@@ -712,6 +760,9 @@ export interface FileRouteTypes {
     | '/_authenticated/admin-users/new'
     | '/_authenticated/courses/new'
     | '/_authenticated/crm-users/new'
+    | '/_authenticated/directory/$externalId'
+    | '/_authenticated/directory/cities'
+    | '/_authenticated/directory/removal-requests'
     | '/_authenticated/errors/$error'
     | '/_authenticated/instructors/new'
     | '/_authenticated/locations/new'
@@ -732,6 +783,7 @@ export interface FileRouteTypes {
     | '/_authenticated/chats/'
     | '/_authenticated/courses/'
     | '/_authenticated/crm-users/'
+    | '/_authenticated/directory/'
     | '/_authenticated/help-center/'
     | '/_authenticated/instructors/'
     | '/_authenticated/locations/'
@@ -960,6 +1012,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedHelpCenterIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/directory/': {
+      id: '/_authenticated/directory/'
+      path: '/directory'
+      fullPath: '/directory/'
+      preLoaderRoute: typeof AuthenticatedDirectoryIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/crm-users/': {
       id: '/_authenticated/crm-users/'
       path: '/crm-users'
@@ -1100,6 +1159,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedErrorsErrorRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/directory/removal-requests': {
+      id: '/_authenticated/directory/removal-requests'
+      path: '/directory/removal-requests'
+      fullPath: '/directory/removal-requests'
+      preLoaderRoute: typeof AuthenticatedDirectoryRemovalRequestsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/directory/cities': {
+      id: '/_authenticated/directory/cities'
+      path: '/directory/cities'
+      fullPath: '/directory/cities'
+      preLoaderRoute: typeof AuthenticatedDirectoryCitiesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/directory/$externalId': {
+      id: '/_authenticated/directory/$externalId'
+      path: '/directory/$externalId'
+      fullPath: '/directory/$externalId'
+      preLoaderRoute: typeof AuthenticatedDirectoryExternalIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/crm-users/new': {
       id: '/_authenticated/crm-users/new'
       path: '/crm-users/new'
@@ -1216,6 +1296,9 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminUsersNewRoute: typeof AuthenticatedAdminUsersNewRoute
   AuthenticatedCoursesNewRoute: typeof AuthenticatedCoursesNewRoute
   AuthenticatedCrmUsersNewRoute: typeof AuthenticatedCrmUsersNewRoute
+  AuthenticatedDirectoryExternalIdRoute: typeof AuthenticatedDirectoryExternalIdRoute
+  AuthenticatedDirectoryCitiesRoute: typeof AuthenticatedDirectoryCitiesRoute
+  AuthenticatedDirectoryRemovalRequestsRoute: typeof AuthenticatedDirectoryRemovalRequestsRoute
   AuthenticatedErrorsErrorRoute: typeof AuthenticatedErrorsErrorRoute
   AuthenticatedInstructorsNewRoute: typeof AuthenticatedInstructorsNewRoute
   AuthenticatedLocationsNewRoute: typeof AuthenticatedLocationsNewRoute
@@ -1229,6 +1312,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedChatsIndexRoute: typeof AuthenticatedChatsIndexRoute
   AuthenticatedCoursesIndexRoute: typeof AuthenticatedCoursesIndexRoute
   AuthenticatedCrmUsersIndexRoute: typeof AuthenticatedCrmUsersIndexRoute
+  AuthenticatedDirectoryIndexRoute: typeof AuthenticatedDirectoryIndexRoute
   AuthenticatedHelpCenterIndexRoute: typeof AuthenticatedHelpCenterIndexRoute
   AuthenticatedInstructorsIndexRoute: typeof AuthenticatedInstructorsIndexRoute
   AuthenticatedLocationsIndexRoute: typeof AuthenticatedLocationsIndexRoute
@@ -1256,6 +1340,10 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminUsersNewRoute: AuthenticatedAdminUsersNewRoute,
   AuthenticatedCoursesNewRoute: AuthenticatedCoursesNewRoute,
   AuthenticatedCrmUsersNewRoute: AuthenticatedCrmUsersNewRoute,
+  AuthenticatedDirectoryExternalIdRoute: AuthenticatedDirectoryExternalIdRoute,
+  AuthenticatedDirectoryCitiesRoute: AuthenticatedDirectoryCitiesRoute,
+  AuthenticatedDirectoryRemovalRequestsRoute:
+    AuthenticatedDirectoryRemovalRequestsRoute,
   AuthenticatedErrorsErrorRoute: AuthenticatedErrorsErrorRoute,
   AuthenticatedInstructorsNewRoute: AuthenticatedInstructorsNewRoute,
   AuthenticatedLocationsNewRoute: AuthenticatedLocationsNewRoute,
@@ -1269,6 +1357,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedChatsIndexRoute: AuthenticatedChatsIndexRoute,
   AuthenticatedCoursesIndexRoute: AuthenticatedCoursesIndexRoute,
   AuthenticatedCrmUsersIndexRoute: AuthenticatedCrmUsersIndexRoute,
+  AuthenticatedDirectoryIndexRoute: AuthenticatedDirectoryIndexRoute,
   AuthenticatedHelpCenterIndexRoute: AuthenticatedHelpCenterIndexRoute,
   AuthenticatedInstructorsIndexRoute: AuthenticatedInstructorsIndexRoute,
   AuthenticatedLocationsIndexRoute: AuthenticatedLocationsIndexRoute,
