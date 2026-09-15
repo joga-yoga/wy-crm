@@ -139,8 +139,6 @@ export function DirectoryListingEditPage({
 }: {
   externalId: string
 }) {
-  const queryClient = useQueryClient()
-
   const {
     data: listing,
     isLoading,
@@ -155,14 +153,60 @@ export function DirectoryListingEditPage({
     staleTime: 5 * 60_000,
   })
 
-  const initial = useMemo(() => (listing ? toValues(listing) : null), [listing])
+  if (isLoading || !listing) {
+    return (
+      <DirectoryShell title='Edit listing'>
+        {error ? (
+          <Alert variant='destructive'>
+            <AlertDescription>
+              {apiErrorMessage(error, 'Could not load the listing')}
+            </AlertDescription>
+          </Alert>
+        ) : (
+          <div className='space-y-3'>
+            <Skeleton className='h-10 w-full' />
+            <Skeleton className='h-40 w-full' />
+          </div>
+        )}
+      </DirectoryShell>
+    )
+  }
+
+  return (
+    <ListingEditor
+      externalId={externalId}
+      listing={listing}
+      categories={categories}
+    />
+  )
+}
+
+/**
+ * Mounted only once the listing has loaded, so the form is created with real values.
+ *
+ * ⚠ Creating the form before the data arrived and filling it with `reset()` in an effect crashed
+ * the page in production: the first render after loading runs *before* that effect, so every
+ * field still read `undefined`, `categories.includes` threw, and the CRM showed its 500 screen.
+ */
+function ListingEditor({
+  externalId,
+  listing,
+  categories,
+}: {
+  externalId: string
+  listing: DirectoryListingDetail
+  categories: DirectoryCategoryOption[]
+}) {
+  const queryClient = useQueryClient()
+  const initial = useMemo(() => toValues(listing), [listing])
   const form = useForm<Values>({
     resolver: zodResolver(schema),
-    defaultValues: initial ?? undefined,
+    defaultValues: initial,
   })
 
+  // After a save the query cache holds the server's copy; start the form from it.
   useEffect(() => {
-    if (initial) form.reset(initial)
+    form.reset(initial)
   }, [form, initial])
 
   const onSaved = async (updated: DirectoryListingDetail) => {
@@ -203,25 +247,6 @@ export function DirectoryListingEditPage({
   )
   const description =
     useWatch({ control: form.control, name: 'description' }) ?? ''
-
-  if (isLoading || !listing || !initial) {
-    return (
-      <DirectoryShell title='Edit listing'>
-        {error ? (
-          <Alert variant='destructive'>
-            <AlertDescription>
-              {apiErrorMessage(error, 'Could not load the listing')}
-            </AlertDescription>
-          </Alert>
-        ) : (
-          <div className='space-y-3'>
-            <Skeleton className='h-10 w-full' />
-            <Skeleton className='h-40 w-full' />
-          </div>
-        )}
-      </DirectoryShell>
-    )
-  }
 
   const resettable = listing.edited_fields.filter(
     (f) => f !== 'city_slug'
