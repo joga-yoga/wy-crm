@@ -77,8 +77,15 @@ export interface DirectoryListing {
   pending_removal_requests: number
 }
 
-export interface DirectoryListingDetail extends DirectoryListing {
+export interface DirectoryListingPricingUpdate {
+  drop_in_price: string | null
+  currency: string | null
   pricing: Record<string, unknown>[]
+}
+
+export interface DirectoryListingDetail extends DirectoryListing {
+  pricing: DirectoryListingPricingUpdate['pricing']
+  can_edit_pricing?: boolean
 }
 
 export interface DirectoryListingPage {
@@ -104,7 +111,7 @@ export interface DirectoryListingsSearch {
   page?: number
 }
 
-export interface DirectoryListingUpdatePayload {
+export interface DirectoryListingUpdatePayload extends Partial<DirectoryListingPricingUpdate> {
   name?: string
   description?: string | null
   city?: string
