@@ -47,6 +47,8 @@ import {
   directoryListingKey,
   formatDate,
 } from './lib'
+import { ListingPricing } from './listing-pricing'
+import { pricingPayload, pricingSchema, pricingValues } from './pricing-form'
 
 const schema = z.object({
   name: z.string().trim().min(1, 'A listing needs a name'),
@@ -55,7 +57,7 @@ const schema = z.object({
     .trim()
     .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Only a-z, 0-9 and single hyphens')
     .or(z.literal('')),
-  city: z.string().trim().min(1, 'A listing needs a city'),
+  city: z.string().trim(),
   district: z.string(),
   address: z.string(),
   phone: z.string(),
@@ -64,6 +66,7 @@ const schema = z.object({
   description: z.string(),
   categories: z.array(z.string()),
   is_suppressed: z.boolean(),
+  prices: pricingSchema,
 })
 
 type Values = z.infer<typeof schema>
@@ -76,6 +79,25 @@ const NULLABLE_TEXT = [
   'website',
   'description',
 ] as const
+
+const RESETTABLE_FIELDS = new Set<string>([
+  ...NULLABLE_TEXT,
+  'name',
+  'city',
+  'categories',
+])
+
+function officialWebsite(value: string | null) {
+  if (!value?.trim()) return null
+  try {
+    const url = new URL(value.trim())
+    return url.protocol === 'https:' || url.protocol === 'http:'
+      ? url.href
+      : null
+  } catch {
+    return null
+  }
+}
 
 const categoryKey = (c: { kind: string; slug: string }) => `${c.kind}:${c.slug}`
 
@@ -92,6 +114,7 @@ function toValues(listing: DirectoryListingDetail): Values {
     description: listing.description ?? '',
     categories: listing.categories.map(categoryKey),
     is_suppressed: listing.is_suppressed,
+    prices: pricingValues(listing),
   }
 }
 
@@ -174,6 +197,7 @@ export function DirectoryListingEditPage({
 
   return (
     <ListingEditor
+      key={externalId}
       externalId={externalId}
       listing={listing}
       categories={categories}
@@ -248,10 +272,23 @@ function ListingEditor({
   const description =
     useWatch({ control: form.control, name: 'description' }) ?? ''
 
-  const resettable = listing.edited_fields.filter(
-    (f) => f !== 'city_slug'
-  ) as DirectoryEditableField[]
+  const isClaimed =
+    listing.state === 'claimed' || listing.claimed_studio !== null
+  const canEditPricing = !isClaimed && listing.can_edit_pricing === true
+  const editedFields = listing.edited_fields.filter(
+    (field) => field !== 'city_slug'
+  )
   const isDirty = form.formState.isDirty
+  const isSaving = saveMutation.isPending || resetMutation.isPending
+  const website = officialWebsite(listing.website)
+  const managedStudio = listing.claimed_studio
+  const publicSlug = isClaimed
+    ? managedStudio?.is_listed && managedStudio.is_published
+      ? managedStudio.slug
+      : null
+    : listing.has_page
+      ? listing.slug
+      : null
 
   return (
     <DirectoryShell
@@ -271,11 +308,37 @@ function ListingEditor({
           <form
             className='space-y-5'
             onSubmit={form.handleSubmit((values) => {
-              const payload = changedPayload(
-                values,
-                initial,
-                form.formState.dirtyFields
-              )
+              if (isSaving) return
+              const dirty = form.formState.dirtyFields
+              if (!isClaimed && dirty.city && !values.city) {
+                form.setError(
+                  'city',
+                  { message: 'A listing needs a city' },
+                  { shouldFocus: true }
+                )
+                return
+              }
+
+              const payload = isClaimed
+                ? dirty.is_suppressed
+                  ? { is_suppressed: values.is_suppressed }
+                  : {}
+                : changedPayload(values, initial, dirty)
+              if (canEditPricing && dirty.prices) {
+                try {
+                  Object.assign(
+                    payload,
+                    pricingPayload(values.prices, initial.prices)
+                  )
+                } catch (error) {
+                  toast.error(
+                    error instanceof Error
+                      ? error.message
+                      : 'Check the pricing fields'
+                  )
+                  return
+                }
+              }
               if (Object.keys(payload).length === 0) {
                 toast.info('Nothing changed')
                 return
@@ -283,198 +346,211 @@ function ListingEditor({
               saveMutation.mutate(payload)
             })}
           >
-            {listing.state === 'claimed' ? (
+            {isClaimed ? (
               <Alert>
                 <AlertDescription>{STATE_META.claimed.hint}</AlertDescription>
               </Alert>
             ) : null}
 
-            <div className='grid gap-4 sm:grid-cols-2'>
+            <fieldset disabled={isClaimed} className='min-w-0 space-y-5'>
+              <div className='grid gap-4 sm:grid-cols-2'>
+                <FormField
+                  control={form.control}
+                  name='name'
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Name</FormLabel>
+                      <FormControl>
+                        <Input {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name='slug'
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>URL slug</FormLabel>
+                      <FormControl>
+                        <Input {...field} placeholder='assigned at import' />
+                      </FormControl>
+                      <FormDescription>
+                        /studio/{field.value || '…'} — changing it breaks
+                        existing links.
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name='city'
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>City</FormLabel>
+                      <FormControl>
+                        <Input {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name='district'
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>District</FormLabel>
+                      <FormControl>
+                        <Input {...field} />
+                      </FormControl>
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name='address'
+                  render={({ field }) => (
+                    <FormItem className='sm:col-span-2'>
+                      <FormLabel>Address</FormLabel>
+                      <FormControl>
+                        <Input {...field} />
+                      </FormControl>
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name='phone'
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Phone</FormLabel>
+                      <FormControl>
+                        <Input {...field} inputMode='tel' />
+                      </FormControl>
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name='email'
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Email</FormLabel>
+                      <FormControl>
+                        <Input {...field} inputMode='email' />
+                      </FormControl>
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name='website'
+                  render={({ field }) => (
+                    <FormItem className='sm:col-span-2'>
+                      <FormLabel>Website</FormLabel>
+                      <FormControl>
+                        <Input {...field} inputMode='url' />
+                      </FormControl>
+                    </FormItem>
+                  )}
+                />
+              </div>
+
               <FormField
                 control={form.control}
-                name='name'
+                name='description'
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Name</FormLabel>
+                    <div className='flex items-baseline justify-between gap-2'>
+                      <FormLabel>Description</FormLabel>
+                      <span className='text-xs text-muted-foreground'>
+                        {description.trim().length} characters
+                      </span>
+                    </div>
                     <FormControl>
-                      <Input {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name='slug'
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>URL slug</FormLabel>
-                    <FormControl>
-                      <Input {...field} placeholder='assigned at import' />
+                      <Textarea {...field} rows={12} />
                     </FormControl>
                     <FormDescription>
-                      /studio/{field.value || '…'} — changing it breaks existing
-                      links.
+                      Shown on the public page as written, in Polish.
                     </FormDescription>
-                    <FormMessage />
                   </FormItem>
                 )}
               />
-              <FormField
-                control={form.control}
-                name='city'
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>City</FormLabel>
-                    <FormControl>
-                      <Input {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name='district'
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>District</FormLabel>
-                    <FormControl>
-                      <Input {...field} />
-                    </FormControl>
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name='address'
-                render={({ field }) => (
-                  <FormItem className='sm:col-span-2'>
-                    <FormLabel>Address</FormLabel>
-                    <FormControl>
-                      <Input {...field} />
-                    </FormControl>
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name='phone'
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Phone</FormLabel>
-                    <FormControl>
-                      <Input {...field} inputMode='tel' />
-                    </FormControl>
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name='email'
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Email</FormLabel>
-                    <FormControl>
-                      <Input {...field} inputMode='email' />
-                    </FormControl>
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name='website'
-                render={({ field }) => (
-                  <FormItem className='sm:col-span-2'>
-                    <FormLabel>Website</FormLabel>
-                    <FormControl>
-                      <Input {...field} inputMode='url' />
-                    </FormControl>
-                  </FormItem>
-                )}
-              />
-            </div>
 
-            <FormField
-              control={form.control}
-              name='description'
-              render={({ field }) => (
-                <FormItem>
-                  <div className='flex items-baseline justify-between gap-2'>
-                    <FormLabel>Description</FormLabel>
-                    <span className='text-xs text-muted-foreground'>
-                      {description.trim().length} characters
-                    </span>
-                  </div>
-                  <FormControl>
-                    <Textarea {...field} rows={12} />
-                  </FormControl>
-                  <FormDescription>
-                    Shown on the public page as written, in Polish.
-                  </FormDescription>
-                </FormItem>
-              )}
-            />
-
-            <FormField
-              control={form.control}
-              name='categories'
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Categories</FormLabel>
-                  <FormDescription>
-                    A listing is shown only with at least one yoga style,
-                    pilates, meditation or breathwork category. Yoga styles
-                    become the filter chips on city pages.
-                  </FormDescription>
-                  <div className='space-y-4 rounded-md border p-3'>
-                    {categoryGroups.map(([kind, options]) => (
-                      <div key={kind}>
-                        <p className='mb-2 text-sm font-medium'>
-                          {CATEGORY_KIND_LABELS[kind] ?? kind}
-                          {options[0]?.publishable ? null : (
-                            <span className='font-normal text-muted-foreground'>
-                              {' '}
-                              — not enough on their own
-                            </span>
-                          )}
-                        </p>
-                        <div className='grid gap-2 sm:grid-cols-2 xl:grid-cols-3'>
-                          {options.map((option) => {
-                            const key = categoryKey(option)
-                            const checked = field.value.includes(key)
-                            return (
-                              <label
-                                key={key}
-                                className='flex items-center gap-2 text-sm'
-                              >
-                                <Checkbox
-                                  checked={checked}
-                                  onCheckedChange={(next) =>
-                                    field.onChange(
-                                      next
-                                        ? [...field.value, key]
-                                        : field.value.filter(
-                                            (value) => value !== key
-                                          )
-                                    )
-                                  }
-                                />
-                                <span>
-                                  {option.name}
-                                  <span className='text-muted-foreground'>
-                                    {' '}
-                                    ({option.listings})
+              <FormField
+                control={form.control}
+                name='categories'
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Categories</FormLabel>
+                    <FormDescription>
+                      A listing is shown only with at least one yoga style,
+                      pilates, meditation or breathwork category. Yoga styles
+                      become the filter chips on city pages.
+                    </FormDescription>
+                    <div className='space-y-4 rounded-md border p-3'>
+                      {categoryGroups.map(([kind, options]) => (
+                        <div key={kind}>
+                          <p className='mb-2 text-sm font-medium'>
+                            {CATEGORY_KIND_LABELS[kind] ?? kind}
+                            {options[0]?.publishable ? null : (
+                              <span className='font-normal text-muted-foreground'>
+                                {' '}
+                                — not enough on their own
+                              </span>
+                            )}
+                          </p>
+                          <div className='grid gap-2 sm:grid-cols-2 xl:grid-cols-3'>
+                            {options.map((option) => {
+                              const key = categoryKey(option)
+                              const checked = field.value.includes(key)
+                              return (
+                                <label
+                                  key={key}
+                                  className='flex items-center gap-2 text-sm'
+                                >
+                                  <Checkbox
+                                    checked={checked}
+                                    onCheckedChange={(next) =>
+                                      field.onChange(
+                                        next
+                                          ? [...field.value, key]
+                                          : field.value.filter(
+                                              (value) => value !== key
+                                            )
+                                      )
+                                    }
+                                  />
+                                  <span>
+                                    {option.name}
+                                    <span className='text-muted-foreground'>
+                                      {' '}
+                                      ({option.listings})
+                                    </span>
                                   </span>
-                                </span>
-                              </label>
-                            )
-                          })}
+                                </label>
+                              )
+                            })}
+                          </div>
                         </div>
-                      </div>
-                    ))}
-                  </div>
-                </FormItem>
+                      ))}
+                    </div>
+                  </FormItem>
+                )}
+              />
+            </fieldset>
+
+            <FormField
+              control={form.control}
+              name='prices'
+              render={({ field }) => (
+                <ListingPricing
+                  value={canEditPricing ? field.value : initial.prices}
+                  onChange={canEditPricing ? field.onChange : undefined}
+                />
               )}
             />
 
@@ -501,16 +577,13 @@ function ListingEditor({
             />
 
             <div className='sticky bottom-0 flex gap-2 border-t bg-background py-3'>
-              <Button
-                type='submit'
-                disabled={!isDirty || saveMutation.isPending}
-              >
+              <Button type='submit' disabled={!isDirty || isSaving}>
                 {saveMutation.isPending ? 'Saving…' : 'Save changes'}
               </Button>
               <Button
                 type='button'
                 variant='outline'
-                disabled={!isDirty}
+                disabled={!isDirty || isSaving}
                 onClick={() => form.reset(initial)}
               >
                 Discard
@@ -535,14 +608,24 @@ function ListingEditor({
               </p>
             ) : null}
             <div className='flex flex-col gap-1 pt-1 text-sm'>
-              {listing.has_page && listing.slug ? (
+              {publicSlug ? (
                 <a
                   className='inline-flex items-center gap-1 hover:underline'
-                  href={`${PUBLIC_SITE_URL}/studio/${listing.slug}`}
+                  href={`${PUBLIC_SITE_URL}/studio/${publicSlug}`}
                   target='_blank'
                   rel='noreferrer'
                 >
                   Public page <ExternalLink size={14} />
+                </a>
+              ) : null}
+              {website ? (
+                <a
+                  className='inline-flex items-center gap-1 hover:underline'
+                  href={website}
+                  target='_blank'
+                  rel='noreferrer'
+                >
+                  Official website <ExternalLink size={14} />
                 </a>
               ) : null}
               {listing.city_published && listing.city_slug ? (
@@ -578,33 +661,38 @@ function ListingEditor({
 
           <section className='space-y-2 rounded-md border p-4'>
             <h3 className='font-semibold'>Edited by hand</h3>
-            {resettable.length ? (
+            {editedFields.length ? (
               <>
                 <p className='text-sm text-muted-foreground'>
-                  The import will not overwrite these. Reset one to follow the
-                  crawl again.
+                  The import will not overwrite these fields.
                 </p>
                 <ul className='space-y-1'>
-                  {resettable.map((field) => (
+                  {editedFields.map((field) => (
                     <li
                       key={field}
                       className='flex items-center justify-between gap-2 text-sm'
                     >
                       {FIELD_LABELS[field] ?? field}
-                      <Button
-                        size='sm'
-                        variant='ghost'
-                        disabled={isDirty || resetMutation.isPending}
-                        title={
-                          isDirty
-                            ? 'Save or discard your changes first'
-                            : undefined
-                        }
-                        onClick={() => resetMutation.mutate(field)}
-                      >
-                        <RotateCcw size={14} />
-                        Reset
-                      </Button>
+                      {!isClaimed && RESETTABLE_FIELDS.has(field) ? (
+                        <Button
+                          size='sm'
+                          variant='ghost'
+                          disabled={isDirty || isSaving}
+                          title={
+                            isDirty
+                              ? 'Save or discard your changes first'
+                              : undefined
+                          }
+                          onClick={() =>
+                            resetMutation.mutate(
+                              field as DirectoryEditableField
+                            )
+                          }
+                        >
+                          <RotateCcw size={14} />
+                          Reset
+                        </Button>
+                      ) : null}
                     </li>
                   ))}
                 </ul>
@@ -639,18 +727,7 @@ function ListingEditor({
               {formatDate(listing.first_seen_at)} –{' '}
               {formatDate(listing.last_seen_at)}
             </p>
-            <p>
-              <span className='text-muted-foreground'>Drop-in </span>
-              {listing.drop_in_price
-                ? `${listing.drop_in_price} ${listing.currency ?? ''}`
-                : '—'}
-            </p>
-            <div className='flex items-center justify-between gap-2 pt-1'>
-              <span className='text-muted-foreground'>
-                {listing.pricing.length} price entries
-              </span>
-              <EntityJsonModal entityName='Listing' data={listing} />
-            </div>
+            <EntityJsonModal entityName='Listing' data={listing} />
           </section>
         </aside>
       </div>

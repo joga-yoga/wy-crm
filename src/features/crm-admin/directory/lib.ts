@@ -29,7 +29,7 @@ export const STATE_META: Record<
   },
   claimed: {
     label: 'Claimed',
-    hint: "A partner manages this studio. The public page shows the studio's own data, so edits here do not change it.",
+    hint: 'A partner manages this studio. The source details and pricing are read-only.',
     variant: 'secondary',
   },
   suppressed: {
@@ -72,6 +72,9 @@ export const FIELD_LABELS: Record<string, string> = {
   phone: 'Phone',
   email: 'Email',
   website: 'Website',
+  drop_in_price: 'Drop-in price',
+  currency: 'Currency',
+  pricing: 'Pricing offers',
   categories: 'Categories',
 }
 
