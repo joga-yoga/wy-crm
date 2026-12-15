@@ -7,6 +7,7 @@ import { ConfigDrawer } from '@/components/config-drawer'
 import { Header } from '@/components/layout/header'
 import { Main } from '@/components/layout/main'
 import { ProfileDropdown } from '@/components/profile-dropdown'
+import { ReadStatus } from '@/components/read-status'
 import { Search } from '@/components/search'
 import { ThemeSwitch } from '@/components/theme-switch'
 import { Badge } from '@/components/ui/badge'
@@ -24,7 +25,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import {
   createAdminAmenity,
   createAdminSportCard,
@@ -47,6 +48,7 @@ import type {
   AdminStudio,
   AdminStudioPayload,
 } from '@/types/admin-studio'
+import { RecordTable } from '../record-table'
 
 const STUDIOS_KEY = ['admin-studios'] as const
 const SPORT_CARDS_KEY = ['admin-sport-cards'] as const
@@ -309,13 +311,13 @@ function CataloguePanel<T extends { id: string; name: string; slug: string }>(pr
         </div>
       )}
       <div className='overflow-hidden rounded-md border'>
-        <Table>
+        <RecordTable>
           <TableHeader>
             <TableRow>
               <TableHead>Name</TableHead>
               <TableHead>Slug</TableHead>
               <TableHead>{props.metaLabel}</TableHead>
-              <TableHead className='w-24'>Actions</TableHead>
+              <TableHead className='w-28'>Actions</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -334,6 +336,7 @@ function CataloguePanel<T extends { id: string; name: string; slug: string }>(pr
                   <TableCell>
                     <div className='flex gap-1'>
                       <Button
+                        aria-label={`Edit ${item.name}`}
                         size='icon'
                         variant='ghost'
                         onClick={() => {
@@ -345,7 +348,7 @@ function CataloguePanel<T extends { id: string; name: string; slug: string }>(pr
                       >
                         <Edit size={14} />
                       </Button>
-                      <Button size='icon' variant='ghost' onClick={() => props.onDelete(item.id)}>
+                      <Button aria-label={`Delete ${item.name}`} size='icon' variant='destructive' onClick={() => props.onDelete(item.id)}>
                         <Trash2 size={14} />
                       </Button>
                     </div>
@@ -360,7 +363,7 @@ function CataloguePanel<T extends { id: string; name: string; slug: string }>(pr
               </TableRow>
             )}
           </TableBody>
-        </Table>
+        </RecordTable>
       </div>
     </div>
   )
@@ -373,18 +376,21 @@ export function StudiosListPage() {
   const [editingStudio, setEditingStudio] = useState<AdminStudio | null>(null)
   const [toDelete, setToDelete] = useState<AdminStudio | null>(null)
 
-  const { data: studios = [], isLoading: studiosLoading } = useQuery({
+  const studiosQuery = useQuery({
     queryKey: STUDIOS_KEY,
     queryFn: getAdminStudios,
   })
-  const { data: sportCards = [], isLoading: sportCardsLoading } = useQuery({
+  const { data: studios = [], isLoading: studiosLoading } = studiosQuery
+  const sportCardsQuery = useQuery({
     queryKey: SPORT_CARDS_KEY,
     queryFn: getAdminSportCards,
   })
-  const { data: amenities = [], isLoading: amenitiesLoading } = useQuery({
+  const { data: sportCards = [], isLoading: sportCardsLoading } = sportCardsQuery
+  const amenitiesQuery = useQuery({
     queryKey: AMENITIES_KEY,
     queryFn: getAdminAmenities,
   })
+  const { data: amenities = [], isLoading: amenitiesLoading } = amenitiesQuery
 
   const createStudioMutation = useMutation({
     mutationFn: createAdminStudio,
@@ -504,8 +510,9 @@ export function StudiosListPage() {
             <TabsTrigger value='catalogues'>Catalogues</TabsTrigger>
           </TabsList>
           <TabsContent value='studios' className='space-y-4'>
-            <div className='overflow-hidden rounded-md border'>
-              <Table>
+            <ReadStatus query={studiosQuery} label='studios' />
+            <div hidden={studiosQuery.isError && !studiosQuery.data} inert={studiosQuery.isError} className='overflow-hidden rounded-md border'>
+              <RecordTable>
                 <TableHeader>
                   <TableRow>
                     <TableHead>Name</TableHead>
@@ -546,6 +553,7 @@ export function StudiosListPage() {
                           <TableCell>
                             <div className='flex gap-2'>
                               <Button
+                                aria-label={`Edit ${studio.name}`}
                                 size='icon'
                                 variant='outline'
                                 onClick={() => {
@@ -556,7 +564,7 @@ export function StudiosListPage() {
                               >
                                 <Edit size={16} />
                               </Button>
-                              <Button size='icon' variant='destructive' onClick={() => setToDelete(studio)}>
+                              <Button aria-label={`Delete ${studio.name}`} size='icon' variant='destructive' onClick={() => setToDelete(studio)}>
                                 <Trash2 size={16} />
                               </Button>
                             </div>
@@ -577,63 +585,73 @@ export function StudiosListPage() {
                     </TableRow>
                   )}
                 </TableBody>
-              </Table>
+              </RecordTable>
             </div>
           </TabsContent>
           <TabsContent value='catalogues' className='grid gap-4 xl:grid-cols-2'>
-            <CataloguePanel<AdminSportCard>
-              title='SportCard catalogue'
-              items={sportCards}
-              isLoading={sportCardsLoading}
-              metaLabel='Photo'
-              metaValue={(item) => item.photo ?? ''}
-              onCreate={(payload) =>
-                sportCardMutations.create.mutate({
-                  name: payload.name,
-                  slug: payload.slug,
-                  photo: payload.meta,
-                })
-              }
-              onUpdate={(id, payload) =>
-                sportCardMutations.update.mutate({
-                  id,
-                  payload: { name: payload.name, slug: payload.slug, photo: payload.meta },
-                })
-              }
-              onDelete={(id) => sportCardMutations.delete.mutate(id)}
-            />
-            <CataloguePanel<AdminAmenity>
-              title='Amenity catalogue'
-              items={amenities}
-              isLoading={amenitiesLoading}
-              metaLabel='Icon ID'
-              metaValue={(item) => item.icon_id ?? ''}
-              onCreate={(payload) =>
-                amenityMutations.create.mutate({
-                  name: payload.name,
-                  slug: payload.slug,
-                  icon_id: payload.meta,
-                })
-              }
-              onUpdate={(id, payload) =>
-                amenityMutations.update.mutate({
-                  id,
-                  payload: { name: payload.name, slug: payload.slug, icon_id: payload.meta },
-                })
-              }
-              onDelete={(id) => amenityMutations.delete.mutate(id)}
-            />
+            <div>
+              <ReadStatus query={sportCardsQuery} label='sport cards' />
+              <div inert={sportCardsQuery.isError} hidden={sportCardsQuery.isError && !sportCardsQuery.data}>
+                <CataloguePanel<AdminSportCard>
+                  title='SportCard catalogue'
+                  items={sportCards}
+                  isLoading={sportCardsLoading}
+                  metaLabel='Photo'
+                  metaValue={(item) => item.photo ?? ''}
+                  onCreate={(payload) =>
+                    sportCardMutations.create.mutate({
+                      name: payload.name,
+                      slug: payload.slug,
+                      photo: payload.meta,
+                    })
+                  }
+                  onUpdate={(id, payload) =>
+                    sportCardMutations.update.mutate({
+                      id,
+                      payload: { name: payload.name, slug: payload.slug, photo: payload.meta },
+                    })
+                  }
+                  onDelete={(id) => sportCardMutations.delete.mutate(id)}
+                />
+              </div>
+            </div>
+            <div>
+              <ReadStatus query={amenitiesQuery} label='amenities' />
+              <div inert={amenitiesQuery.isError} hidden={amenitiesQuery.isError && !amenitiesQuery.data}>
+                <CataloguePanel<AdminAmenity>
+                  title='Amenity catalogue'
+                  items={amenities}
+                  isLoading={amenitiesLoading}
+                  metaLabel='Icon ID'
+                  metaValue={(item) => item.icon_id ?? ''}
+                  onCreate={(payload) =>
+                    amenityMutations.create.mutate({
+                      name: payload.name,
+                      slug: payload.slug,
+                      icon_id: payload.meta,
+                    })
+                  }
+                  onUpdate={(id, payload) =>
+                    amenityMutations.update.mutate({
+                      id,
+                      payload: { name: payload.name, slug: payload.slug, icon_id: payload.meta },
+                    })
+                  }
+                  onDelete={(id) => amenityMutations.delete.mutate(id)}
+                />
+              </div>
+            </div>
           </TabsContent>
         </Tabs>
       </Main>
 
       <StudioDialog
-        open={studioDialogOpen}
+        open={studioDialogOpen && (!studiosQuery.isError || !!studiosQuery.data)}
         onOpenChange={setStudioDialogOpen}
         value={studioForm}
         onChange={setStudioForm}
         editing={Boolean(editingStudio)}
-        isPending={createStudioMutation.isPending || updateStudioMutation.isPending}
+        isPending={studiosQuery.isError || createStudioMutation.isPending || updateStudioMutation.isPending}
         onSubmit={() => {
           const payload = studioPayload(studioForm)
           if (editingStudio) updateStudioMutation.mutate({ id: editingStudio.id, payload })
@@ -642,7 +660,7 @@ export function StudiosListPage() {
       />
 
       <ConfirmDialog
-        open={Boolean(toDelete)}
+        open={!studiosQuery.isError && Boolean(toDelete)}
         onOpenChange={(open) => {
           if (!open) setToDelete(null)
         }}

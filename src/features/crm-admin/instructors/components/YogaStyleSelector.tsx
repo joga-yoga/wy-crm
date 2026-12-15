@@ -1,3 +1,4 @@
+import { ReadStatus } from '@/components/read-status'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { X, Plus } from 'lucide-react'
@@ -17,10 +18,11 @@ export function YogaStyleSelector({ value, onChange }: YogaStyleSelectorProps) {
   const [customName, setCustomName] = useState('')
   const [showCustom, setShowCustom] = useState(false)
 
-  const { data: catalog = [] } = useQuery({
+  const catalogQuery = useQuery({
     queryKey: ['yoga-styles'],
     queryFn: getYogaStyles,
   })
+  const { data: catalog = [] } = catalogQuery
 
   const selectedIds = value
     .filter((v) => v.yoga_style_id)
@@ -47,7 +49,8 @@ export function YogaStyleSelector({ value, onChange }: YogaStyleSelectorProps) {
 
   return (
     <div className='space-y-3'>
-      <div className='flex flex-wrap gap-2'>
+      <ReadStatus query={catalogQuery} label='yoga styles' />
+      <div inert={catalogQuery.isError} className='flex flex-wrap gap-2'>
         {catalog.map((style) => (
           <Badge
             key={style.id}

@@ -1,6 +1,5 @@
-import { Link } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from '@tanstack/react-router'
 import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -9,13 +8,17 @@ import { ConfigDrawer } from '@/components/config-drawer'
 import { Header } from '@/components/layout/header'
 import { Main } from '@/components/layout/main'
 import { ProfileDropdown } from '@/components/profile-dropdown'
+import { ReadStatus } from '@/components/read-status'
 import { Search } from '@/components/search'
 import { ThemeSwitch } from '@/components/theme-switch'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { deleteAdminLocation, getAdminLocations } from '@/services/api'
 import { type AdminLocation } from '@/types/admin-core'
+import { RecordSearch } from '../record-search'
+import { RecordTable } from '../record-table'
+import { useRecordSearch } from '../use-record-search'
 
 const QUERY_KEY = ['admin-locations'] as const
 
@@ -24,10 +27,16 @@ export function LocationsListPage() {
   const queryClient = useQueryClient()
   const [toDelete, setToDelete] = useState<AdminLocation | null>(null)
 
-  const { data = [], isLoading, isFetching } = useQuery({
+  const list = useQuery({
     queryKey: QUERY_KEY,
     queryFn: getAdminLocations,
   })
+
+  const { data = [], isLoading } = list
+  const { matches, searchProps } = useRecordSearch('locations', data, (item) => [
+    item.title, item.city,
+  ])
+  const blocked = list.isError
 
   const deleteMutation = useMutation({
     mutationFn: deleteAdminLocation,
@@ -63,8 +72,14 @@ export function LocationsListPage() {
           </Button>
         </div>
 
-        <div className='overflow-hidden rounded-md border'>
-          <Table>
+        {list.data && <RecordSearch fields='name or city' {...searchProps} />}
+        <ReadStatus query={list} label='locations' />
+        <div
+          hidden={list.isError && !list.data}
+          inert={blocked}
+          className='overflow-hidden rounded-md border'
+        >
+          <RecordTable>
             <TableHeader>
               <TableRow>
                 <TableHead>Title</TableHead>
@@ -75,7 +90,7 @@ export function LocationsListPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {isLoading || isFetching ? (
+              {isLoading ? (
                 Array.from({ length: 5 }).map((_, idx) => (
                   <TableRow key={idx}>
                     {Array.from({ length: 5 }).map((__, cidx) => (
@@ -85,8 +100,8 @@ export function LocationsListPage() {
                     ))}
                   </TableRow>
                 ))
-              ) : data.length ? (
-                data.map((item) => (
+              ) : matches.length ? (
+                matches.map((item) => (
                   <TableRow
                     key={item.id}
                     className='cursor-pointer'
@@ -101,6 +116,7 @@ export function LocationsListPage() {
                         <Button size='icon' variant='outline' asChild>
                           <Link
                             to='/locations/$locationId/edit'
+                            aria-label={`Edit ${item.title || item.id}`}
                             params={{ locationId: item.id }}
                             onClick={(event) => event.stopPropagation()}
                           >
@@ -109,6 +125,7 @@ export function LocationsListPage() {
                         </Button>
                         <Button
                           size='icon'
+                          aria-label={`Delete ${item.title || item.id}`}
                           variant='destructive'
                           onClick={(event) => {
                             event.stopPropagation()
@@ -124,17 +141,18 @@ export function LocationsListPage() {
               ) : (
                 <TableRow>
                   <TableCell colSpan={5} className='h-24 text-center'>
-                    No locations found.
+                    {searchProps.value.trim() ? 'No matching records.' : 'No locations found.'}
                   </TableCell>
                 </TableRow>
               )}
             </TableBody>
-          </Table>
+          </RecordTable>
         </div>
       </Main>
 
       <ConfirmDialog
-        open={Boolean(toDelete)}
+        disabled={blocked}
+        open={!blocked && Boolean(toDelete)}
         onOpenChange={(open) => {
           if (!open) setToDelete(null)
         }}

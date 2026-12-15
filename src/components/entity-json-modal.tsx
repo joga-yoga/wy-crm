@@ -32,8 +32,7 @@ export function EntityJsonModal({ entityName, data }: EntityJsonModalProps) {
     try {
       await navigator.clipboard.writeText(json)
       toast.success('JSON copied')
-    } catch (error) {
-      console.error('Failed to copy JSON:', error)
+    } catch {
       toast.error('Failed to copy JSON')
     }
   }

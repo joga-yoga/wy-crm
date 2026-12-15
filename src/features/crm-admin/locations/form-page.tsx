@@ -1,6 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from '@tanstack/react-router'
 import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
@@ -9,7 +8,6 @@ import { ConfigDrawer } from '@/components/config-drawer'
 import { EntityReferenceField } from '@/components/entity-reference-field'
 import { EntityJsonModal } from '@/components/entity-json-modal'
 import { Header } from '@/components/layout/header'
-import { Main } from '@/components/layout/main'
 import { ProfileDropdown } from '@/components/profile-dropdown'
 import { Search } from '@/components/search'
 import { ThemeSwitch } from '@/components/theme-switch'
@@ -17,6 +15,8 @@ import { Button } from '@/components/ui/button'
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { createAdminLocation, getAdminLocation, updateAdminLocation } from '@/services/api'
+import { EditorMain } from '../editor-main'
+import { useEditorNavigate } from '../use-editor-navigate'
 
 const schema = z.object({
   partner_id: z.string().min(1, 'Partner ID is required'),
@@ -42,7 +42,7 @@ type LocationFormPageProps = {
 
 export function LocationFormPage({ mode, locationId }: LocationFormPageProps) {
   const isEdit = mode === 'edit'
-  const navigate = useNavigate()
+  const navigate = useEditorNavigate()
   const queryClient = useQueryClient()
 
   const form = useForm<Values>({
@@ -63,14 +63,16 @@ export function LocationFormPage({ mode, locationId }: LocationFormPageProps) {
     },
   })
 
-  const { data: location } = useQuery({
+  const locationQuery = useQuery({
     queryKey: ['admin-location', locationId],
-    queryFn: () => getAdminLocation(locationId as string),
+    queryFn: ({ signal }) => getAdminLocation(locationId as string, signal),
     enabled: isEdit && Boolean(locationId),
   })
+  const location = locationQuery.data
 
+  const { isDirty } = form.formState
   useEffect(() => {
-    if (!isEdit || !location) return
+    if (isDirty || !isEdit || !location) return
     form.reset({
       partner_id: location.partner_id ?? location.organizer_id ?? '',
       title: location.title || '',
@@ -85,7 +87,7 @@ export function LocationFormPage({ mode, locationId }: LocationFormPageProps) {
       longitude: location.longitude != null ? String(location.longitude) : '',
       google_place_id: location.google_place_id || '',
     })
-  }, [form, isEdit, location])
+  }, [isDirty, form, isEdit, location])
 
   const createMutation = useMutation({
     mutationFn: createAdminLocation,
@@ -100,6 +102,7 @@ export function LocationFormPage({ mode, locationId }: LocationFormPageProps) {
     mutationFn: ({ id, payload }: { id: string; payload: Record<string, unknown> }) =>
       updateAdminLocation(id, payload),
     onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['admin-location', locationId], refetchType: 'none' })
       await queryClient.invalidateQueries({ queryKey: ['admin-locations'] })
       toast.success('Location updated')
       navigate({ to: '/locations' })
@@ -117,7 +120,7 @@ export function LocationFormPage({ mode, locationId }: LocationFormPageProps) {
         </div>
       </Header>
 
-      <Main className='max-w-3xl'>
+      <EditorMain className='max-w-3xl' reads={isEdit ? [locationQuery] : []}>
         <div className='mb-4 flex items-start justify-between gap-3'>
           <h2 className='text-2xl font-bold tracking-tight'>
             {isEdit ? 'Edit Location' : 'Create Location'}
@@ -128,7 +131,7 @@ export function LocationFormPage({ mode, locationId }: LocationFormPageProps) {
         <Form {...form}>
           <form
             className='space-y-4'
-            onSubmit={form.handleSubmit(async (values) => {
+            onSubmit={form.handleSubmit((values) => {
               const payload = {
                 partner_id: values.partner_id,
                 title: values.title || null,
@@ -145,11 +148,11 @@ export function LocationFormPage({ mode, locationId }: LocationFormPageProps) {
               }
 
               if (isEdit) {
-                await updateMutation.mutateAsync({ id: locationId as string, payload })
+                updateMutation.mutate({ id: locationId as string, payload })
                 return
               }
 
-              await createMutation.mutateAsync(payload)
+              createMutation.mutate(payload)
             })}
           >
             <FormField
@@ -212,7 +215,7 @@ export function LocationFormPage({ mode, locationId }: LocationFormPageProps) {
             </div>
           </form>
         </Form>
-      </Main>
+      </EditorMain>
     </>
   )
 }

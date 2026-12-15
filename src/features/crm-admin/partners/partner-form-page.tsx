@@ -1,17 +1,13 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from '@tanstack/react-router'
-import { AxiosError } from 'axios'
 import { useEffect } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { z } from 'zod'
 import { toast } from 'sonner'
 import { ConfigDrawer } from '@/components/config-drawer'
 import { EntityReferenceField } from '@/components/entity-reference-field'
 import { EntityJsonModal } from '@/components/entity-json-modal'
 import { Header } from '@/components/layout/header'
-import { Main } from '@/components/layout/main'
-import { handleServerError } from '@/lib/handle-server-error'
 import { ManagedByCrmUserField } from '@/components/managed-by-crm-user-field'
 import { ProfileDropdown } from '@/components/profile-dropdown'
 import { Search } from '@/components/search'
@@ -28,6 +24,8 @@ import {
   updateAdminPartner,
   updateAdminUser,
 } from '@/services/api'
+import { EditorMain } from '../editor-main'
+import { useEditorNavigate } from '../use-editor-navigate'
 
 type Values = {
   user_id: string
@@ -48,8 +46,22 @@ type PartnerFormPageProps = {
 
 export function PartnerFormPage({ mode, partnerId }: PartnerFormPageProps) {
   const isEdit = mode === 'edit'
-  const navigate = useNavigate()
+  const navigate = useEditorNavigate()
   const queryClient = useQueryClient()
+  const partnerQuery = useQuery({
+    queryKey: ['admin-partner', partnerId],
+    queryFn: ({ signal }) => getAdminPartner(partnerId as string, signal),
+    enabled: isEdit && Boolean(partnerId),
+  })
+  const partner = partnerQuery.data
+
+  const adminUserQuery = useQuery({
+    queryKey: ['admin-user', partner?.user_id],
+    queryFn: ({ signal }) => getAdminUser(partner?.user_id as string, signal),
+    enabled: isEdit && Boolean(partner?.user_id),
+  })
+  const adminUser = adminUserQuery.data
+
   const schema = z
     .object({
       user_id: z.string().min(1, 'User ID is required'),
@@ -63,7 +75,7 @@ export function PartnerFormPage({ mode, partnerId }: PartnerFormPageProps) {
       managed_by_crm_user_id: z.string(),
     })
     .superRefine((values, ctx) => {
-      if (!isEdit) return
+      if (!isEdit || values.user_id !== partner?.user_id) return
 
       if (!values.email) {
         ctx.addIssue({
@@ -98,20 +110,13 @@ export function PartnerFormPage({ mode, partnerId }: PartnerFormPageProps) {
     },
   })
 
-  const { data: partner } = useQuery({
-    queryKey: ['admin-partner', partnerId],
-    queryFn: () => getAdminPartner(partnerId as string),
-    enabled: isEdit && Boolean(partnerId),
-  })
-
-  const { data: adminUser } = useQuery({
-    queryKey: ['admin-user', partner?.user_id],
-    queryFn: () => getAdminUser(partner?.user_id as string),
-    enabled: isEdit && Boolean(partner?.user_id),
-  })
-
+  const { isDirty, dirtyFields: dirty, defaultValues, isSubmitting } = form.formState
+  const selectedUser = useWatch({ control: form.control, name: 'user_id' })
+  const linkedId = defaultValues?.user_id
+  const reassigning = isEdit && selectedUser !== linkedId
+  const editingDetails = isEdit && Object.keys(dirty).some((key) => key !== 'user_id')
   useEffect(() => {
-    if (!isEdit || !partner || !adminUser) return
+    if (isDirty || !isEdit || !partner || !adminUser) return
     form.reset({
       user_id: partner.user_id,
       name: partner.user_name || '',
@@ -123,7 +128,7 @@ export function PartnerFormPage({ mode, partnerId }: PartnerFormPageProps) {
       is_verified: adminUser.is_verified,
       managed_by_crm_user_id: adminUser.managed_by_crm_user_id || '',
     })
-  }, [adminUser, form, isEdit, partner])
+  }, [isDirty, adminUser, form, isEdit, partner])
 
   const createMutation = useMutation({
     mutationFn: createAdminPartner,
@@ -143,14 +148,6 @@ export function PartnerFormPage({ mode, partnerId }: PartnerFormPageProps) {
       updateAdminUser(id, payload),
   })
 
-  const getErrorMessage = (error: unknown) => {
-    if (error instanceof AxiosError) {
-      return error.response?.data?.detail ?? error.response?.data?.title ?? error.message
-    }
-
-    return 'Partner details failed to save'
-  }
-
   return (
     <>
       <Header fixed>
@@ -162,7 +159,7 @@ export function PartnerFormPage({ mode, partnerId }: PartnerFormPageProps) {
         </div>
       </Header>
 
-      <Main className='max-w-2xl'>
+      <EditorMain className='max-w-2xl' reads={isEdit ? [partnerQuery, adminUserQuery] : []}>
         <div className='mb-4 flex items-start justify-between gap-3'>
           <h2 className='text-2xl font-bold tracking-tight'>
             {isEdit ? 'Edit Partner' : 'Create Partner'}
@@ -175,6 +172,7 @@ export function PartnerFormPage({ mode, partnerId }: PartnerFormPageProps) {
 
         <Form {...form}>
           <form
+            inert={isSubmitting}
             className='space-y-4'
             onSubmit={form.handleSubmit(async (values) => {
               const partnerPayload = {
@@ -183,57 +181,67 @@ export function PartnerFormPage({ mode, partnerId }: PartnerFormPageProps) {
               }
 
               if (isEdit) {
-                try {
-                  await updateUserMutation.mutateAsync({
-                    id: values.user_id,
-                    payload: {
-                      email: values.email,
-                      phone_number: values.phone_number || null,
-                      phone_verified: values.phone_verified,
-                      is_active: values.is_active,
-                      is_verified: values.is_verified,
-                      managed_by_crm_user_id: values.managed_by_crm_user_id || null,
-                      ...(values.password ? { password: values.password } : {}),
-                    },
-                  })
-                } catch (error) {
-                  handleServerError(error)
+                if (!linkedId || linkedId !== partner?.user_id || adminUser?.id !== linkedId) {
+                  toast.error('The linked account changed. Review the current partner before saving.')
                   return
                 }
 
+                // Partner name also writes through to the linked User. Never send
+                // profile or account fields with a change of account identity.
+                const relink = values.user_id !== linkedId
+                if (relink && editingDetails) {
+                  toast.error('Save the current changes before choosing another account.')
+                  return
+                }
+                const account = {
+                  ...(dirty.email && { email: values.email }),
+                  ...(dirty.phone_number && { phone_number: values.phone_number || null }),
+                  ...(dirty.phone_verified && { phone_verified: values.phone_verified }),
+                  ...(dirty.is_active && { is_active: values.is_active }),
+                  ...(dirty.is_verified && { is_verified: values.is_verified }),
+                  ...(dirty.managed_by_crm_user_id && { managed_by_crm_user_id: values.managed_by_crm_user_id || null }),
+                  ...(values.password && { password: values.password }),
+                }
+                let accountSaved = false
                 try {
-                  await updateMutation.mutateAsync({ id: partnerId as string, payload: partnerPayload })
-                  await Promise.all([
-                    queryClient.invalidateQueries({ queryKey: ['admin-partners'] }),
-                    queryClient.invalidateQueries({ queryKey: ['admin-user', values.user_id] }),
-                  ])
+                  if (!relink && Object.keys(account).length) {
+                    const saved = await updateUserMutation.mutateAsync({ id: linkedId, payload: account })
+                    void queryClient.cancelQueries({ queryKey: ['admin-user', linkedId] })
+                    queryClient.setQueryData(['admin-user', linkedId], saved)
+                    accountSaved = true
+                    await queryClient.invalidateQueries({ queryKey: ['admin-users'] })
+                  }
+                  if (relink || dirty.name) {
+                    const updated = await updateMutation.mutateAsync({
+                      id: partnerId as string,
+                      payload: relink ? { user_id: values.user_id } : { name: values.name || null },
+                    })
+                    // Reopening during a slow refresh must never show the former account.
+                    void queryClient.cancelQueries({ queryKey: ['admin-partner', partnerId] })
+                    queryClient.setQueryData(['admin-partner', partnerId], updated)
+                  }
+                  await queryClient.invalidateQueries({ queryKey: ['admin-partner', partnerId], refetchType: 'none' })
+                  await queryClient.invalidateQueries({ queryKey: ['admin-partners'] })
                   toast.success('Partner updated')
                   navigate({ to: '/partners' })
-                } catch (error) {
-                  toast.error(`Account updated, but ${getErrorMessage(error)}`)
+                } catch {
+                  if (accountSaved) {
+                    // Advance the form baseline for the successful account write.
+                    // Keep the unsaved profile name dirty for a manual retry.
+                    for (const key of Object.keys(account) as (keyof typeof account)[]) {
+                      form.resetField(key, { defaultValue: key === 'password' ? '' : values[key] })
+                    }
+                    await queryClient.invalidateQueries({ queryKey: ['admin-partners'] })
+                    toast.error('Account updated, but partner details failed to save.')
+                  }
                 }
                 return
               }
 
-              if (values.phone_number || values.phone_verified) {
-                try {
-                  await updateUserMutation.mutateAsync({
-                    id: values.user_id,
-                    payload: {
-                      phone_number: values.phone_number || null,
-                      phone_verified: values.phone_verified,
-                    },
-                  })
-                } catch (error) {
-                  handleServerError(error)
-                  return
-                }
-              }
-
-              await createMutation.mutateAsync(partnerPayload)
+              createMutation.mutate(partnerPayload)
             })}
           >
-            {isEdit ? (
+            {isEdit && !reassigning ? (
               <Card>
                 <CardHeader>
                   <CardTitle>Account</CardTitle>
@@ -358,6 +366,8 @@ export function PartnerFormPage({ mode, partnerId }: PartnerFormPageProps) {
                           onChange={field.onChange}
                           entityType='admin-user'
                           placeholder='Select app user'
+                          disabled={editingDetails}
+                          currentLabel={field.value === adminUser?.id ? adminUser?.email : undefined}
                         />
                       </FormControl>
                       <FormMessage />
@@ -365,36 +375,41 @@ export function PartnerFormPage({ mode, partnerId }: PartnerFormPageProps) {
                   )}
                 />
 
-                {(['name'] as const).map(
-                  (fieldName) => (
-                    <FormField
-                      key={fieldName}
-                      control={form.control}
-                      name={fieldName}
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>{field.name.replace('_', ' ')}</FormLabel>
-                          <FormControl>
-                            <Input {...field} value={field.value} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  )
+                {editingDetails && (
+                  <p className='text-muted-foreground text-sm'>
+                    Save or revert your edits before choosing another account.
+                  </p>
                 )}
-
+                {reassigning ? (
+                  <p role='status' className='text-sm'>
+                    Save to reassign this partner only. Reopen the partner to edit the new account.
+                  </p>
+                ) : (
+                  <FormField
+                    control={form.control}
+                    name='name'
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Name</FormLabel>
+                        <FormControl>
+                          <Input {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                )}
               </CardContent>
             </Card>
 
             <div className='flex gap-2'>
-              <Button type='button' variant='outline' onClick={() => navigate({ to: '/partners' })}>
+              <Button disabled={isSubmitting} type='button' variant='outline' onClick={() => navigate({ to: '/partners' })}>
                 Cancel
               </Button>
               <Button
                 type='submit'
                 disabled={
-                  createMutation.isPending || updateMutation.isPending || updateUserMutation.isPending
+                  isSubmitting || createMutation.isPending || updateMutation.isPending || updateUserMutation.isPending
                 }
               >
                 Save
@@ -402,7 +417,7 @@ export function PartnerFormPage({ mode, partnerId }: PartnerFormPageProps) {
             </div>
           </form>
         </Form>
-      </Main>
+      </EditorMain>
     </>
   )
 }

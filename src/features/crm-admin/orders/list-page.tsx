@@ -1,6 +1,5 @@
-import { Link } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from '@tanstack/react-router'
 import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -10,13 +9,15 @@ import { Badge } from '@/components/ui/badge'
 import { Header } from '@/components/layout/header'
 import { Main } from '@/components/layout/main'
 import { ProfileDropdown } from '@/components/profile-dropdown'
+import { ReadStatus } from '@/components/read-status'
 import { Search } from '@/components/search'
 import { ThemeSwitch } from '@/components/theme-switch'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { deleteAdminInquiry, getAdminInquiries } from '@/services/api'
 import { type AdminInquiry } from '@/types/admin-core'
+import { RecordTable } from '../record-table'
 
 const QUERY_KEY = ['admin-inquiries'] as const
 
@@ -30,10 +31,13 @@ export function OrdersListPage() {
   const queryClient = useQueryClient()
   const [toDelete, setToDelete] = useState<AdminInquiry | null>(null)
 
-  const { data = [], isLoading, isFetching } = useQuery({
+  const list = useQuery({
     queryKey: QUERY_KEY,
     queryFn: getAdminInquiries,
   })
+
+  const { data = [], isLoading } = list
+  const blocked = list.isError
 
   const deleteMutation = useMutation({
     mutationFn: deleteAdminInquiry,
@@ -69,8 +73,13 @@ export function OrdersListPage() {
           </Button>
         </div>
 
-        <div className='overflow-hidden rounded-md border'>
-          <Table>
+        <ReadStatus query={list} label='orders' />
+        <div
+          hidden={list.isError && !list.data}
+          inert={blocked}
+          className='overflow-hidden rounded-md border'
+        >
+          <RecordTable>
             <TableHeader>
               <TableRow>
                 <TableHead>Author</TableHead>
@@ -82,7 +91,7 @@ export function OrdersListPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {isLoading || isFetching ? (
+              {isLoading ? (
                 Array.from({ length: 5 }).map((_, idx) => (
                   <TableRow key={idx}>
                     {Array.from({ length: 6 }).map((__, cidx) => (
@@ -113,6 +122,7 @@ export function OrdersListPage() {
                         <Button size='icon' variant='outline' asChild>
                           <Link
                             to='/orders/$orderId/edit'
+                            aria-label={`Edit ${item.id}`}
                             params={{ orderId: item.id }}
                             onClick={(event) => event.stopPropagation()}
                           >
@@ -121,6 +131,7 @@ export function OrdersListPage() {
                         </Button>
                         <Button
                           size='icon'
+                          aria-label={`Delete ${item.id}`}
                           variant='destructive'
                           onClick={(event) => {
                             event.stopPropagation()
@@ -141,12 +152,13 @@ export function OrdersListPage() {
                 </TableRow>
               )}
             </TableBody>
-          </Table>
+          </RecordTable>
         </div>
       </Main>
 
       <ConfirmDialog
-        open={Boolean(toDelete)}
+        disabled={blocked}
+        open={!blocked && Boolean(toDelete)}
         onOpenChange={(open) => {
           if (!open) setToDelete(null)
         }}

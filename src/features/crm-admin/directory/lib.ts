@@ -1,4 +1,3 @@
-import { isAxiosError } from 'axios'
 import type { DirectoryListingState } from '@/types/admin-directory'
 
 /** Where "open public page" links point. Overridable for staging. */
@@ -76,18 +75,6 @@ export const FIELD_LABELS: Record<string, string> = {
   currency: 'Currency',
   pricing: 'Pricing offers',
   categories: 'Categories',
-}
-
-export function apiErrorMessage(
-  error: unknown,
-  fallback = 'Something went wrong'
-): string {
-  if (isAxiosError(error)) {
-    const detail = error.response?.data?.detail
-    if (typeof detail === 'string') return detail
-    if (Array.isArray(detail) && detail[0]?.msg) return String(detail[0].msg)
-  }
-  return fallback
 }
 
 export function formatDate(value: string | null): string {

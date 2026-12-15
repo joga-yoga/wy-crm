@@ -1,28 +1,13 @@
-import { AxiosError } from 'axios'
+import { isAxiosError, isCancel } from 'axios'
 import { toast } from 'sonner'
 
 export function handleServerError(error: unknown) {
-  // eslint-disable-next-line no-console
-  console.log(error)
-
-  let errMsg = 'Something went wrong!'
-
-  if (
-    error &&
-    typeof error === 'object' &&
-    'status' in error &&
-    Number(error.status) === 204
-  ) {
-    errMsg = 'Content not found.'
-  }
-
-  if (error instanceof AxiosError) {
-    errMsg =
-      error.response?.data?.detail ??
-      error.response?.data?.title ??
-      error.message ??
-      errMsg
-  }
-
-  toast.error(errMsg)
+  if (isCancel(error)) return
+  const status = isAxiosError(error) ? error.response?.status : undefined
+  if (status === 401) return
+  toast.error(
+    status === 403
+      ? 'You do not have permission for this action.'
+      : 'Could not confirm the change. Check the record before trying again.'
+  )
 }

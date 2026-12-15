@@ -1,6 +1,5 @@
-import { Link } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from '@tanstack/react-router'
 import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -9,14 +8,18 @@ import { ConfigDrawer } from '@/components/config-drawer'
 import { Header } from '@/components/layout/header'
 import { Main } from '@/components/layout/main'
 import { ProfileDropdown } from '@/components/profile-dropdown'
+import { ReadStatus } from '@/components/read-status'
 import { Search } from '@/components/search'
 import { ThemeSwitch } from '@/components/theme-switch'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { deleteAdminPartner, getAdminPartners } from '@/services/api'
 import { type AdminPartner } from '@/types/admin-partner'
+import { RecordSearch } from '../record-search'
+import { RecordTable } from '../record-table'
+import { useRecordSearch } from '../use-record-search'
 
 const QUERY_KEY = ['admin-partners'] as const
 
@@ -25,7 +28,13 @@ export function PartnersListPage() {
   const queryClient = useQueryClient()
   const [toDelete, setToDelete] = useState<AdminPartner | null>(null)
 
-  const { data = [], isLoading, isFetching } = useQuery({ queryKey: QUERY_KEY, queryFn: getAdminPartners })
+  const list = useQuery({ queryKey: QUERY_KEY, queryFn: getAdminPartners })
+
+  const { data = [], isLoading } = list
+  const { matches, searchProps } = useRecordSearch('partners', data, (item) => [
+    item.user_name, item.user_id,
+  ])
+  const blocked = list.isError
 
   const deleteMutation = useMutation({
     mutationFn: deleteAdminPartner,
@@ -66,8 +75,14 @@ export function PartnersListPage() {
           </div>
         </div>
 
-        <div className='overflow-hidden rounded-md border'>
-          <Table>
+        {list.data && <RecordSearch fields='name or user ID' {...searchProps} />}
+        <ReadStatus query={list} label='partners' />
+        <div
+          hidden={list.isError && !list.data}
+          inert={blocked}
+          className='overflow-hidden rounded-md border'
+        >
+          <RecordTable>
             <TableHeader>
               <TableRow>
                 <TableHead>Name</TableHead>
@@ -78,7 +93,7 @@ export function PartnersListPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {isLoading || isFetching ? (
+              {isLoading ? (
                 Array.from({ length: 5 }).map((_, idx) => (
                   <TableRow key={idx}>
                     {Array.from({ length: 5 }).map((__, cidx) => (
@@ -88,8 +103,8 @@ export function PartnersListPage() {
                     ))}
                   </TableRow>
                 ))
-              ) : data.length ? (
-                data.map((item) => (
+              ) : matches.length ? (
+                matches.map((item) => (
                   <TableRow
                     key={item.id}
                     className='cursor-pointer'
@@ -108,6 +123,7 @@ export function PartnersListPage() {
                         <Button size='icon' variant='outline' asChild>
                           <Link
                             to='/partners/$partnerId/edit'
+                            aria-label={`Edit ${item.user_name || item.id}`}
                             params={{ partnerId: item.id }}
                             onClick={(event) => event.stopPropagation()}
                           >
@@ -116,6 +132,7 @@ export function PartnersListPage() {
                         </Button>
                         <Button
                           size='icon'
+                          aria-label={`Delete ${item.user_name || item.id}`}
                           variant='destructive'
                           onClick={(event) => {
                             event.stopPropagation()
@@ -131,17 +148,18 @@ export function PartnersListPage() {
               ) : (
                 <TableRow>
                   <TableCell colSpan={5} className='h-24 text-center'>
-                    No partners found.
+                    {searchProps.value.trim() ? 'No matching records.' : 'No partners found.'}
                   </TableCell>
                 </TableRow>
               )}
             </TableBody>
-          </Table>
+          </RecordTable>
         </div>
       </Main>
 
       <ConfirmDialog
-        open={Boolean(toDelete)}
+        disabled={blocked}
+        open={!blocked && Boolean(toDelete)}
         onOpenChange={(open) => {
           if (!open) setToDelete(null)
         }}

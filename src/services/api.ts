@@ -63,14 +63,34 @@ const apiClient = axios.create({
 })
 
 apiClient.interceptors.request.use((config) => {
+  if (config.method === 'get') config.timeout = 30_000
   const accessToken = useAuthStore.getState().auth.accessToken
 
+  if (!accessToken && config.method === 'get') {
+    throw new axios.CanceledError('Session ended')
+  }
   if (accessToken) {
     config.headers.Authorization = `Bearer ${accessToken}`
   }
 
   return config
 })
+
+// A late mutation may finish after sign-out, even after the QueryClient was
+// cleared. Never pass its result to a new session's cache or success handlers.
+apiClient.interceptors.response.use((response) => {
+  const owner = response.config.headers.Authorization
+  if (owner && owner !== `Bearer ${useAuthStore.getState().auth.accessToken}`) {
+    throw new axios.CanceledError('Session changed')
+  }
+  return response
+})
+
+// A missing or malformed response must never appear as an empty list.
+function requireList<T>(data: T[]): T[] {
+  if (!Array.isArray(data)) throw new Error('Invalid list response')
+  return data
+}
 
 export type CRMUserPayload = {
   full_name: string
@@ -79,13 +99,17 @@ export type CRMUserPayload = {
   is_active?: boolean
 }
 
-export async function getCRMUsers() {
-  const { data } = await apiClient.get<CRMUser[]>(CRM_USERS_ENDPOINT)
-  return data
+export async function getCRMUsers({ signal }: { signal?: AbortSignal } = {}) {
+  const { data } = await apiClient.get<CRMUser[]>(CRM_USERS_ENDPOINT, {
+    signal,
+  })
+  return requireList(data)
 }
 
-export async function getCRMUser(id: CRMUser['id']) {
-  const { data } = await apiClient.get<CRMUser>(`${CRM_USERS_ENDPOINT}/${id}`)
+export async function getCRMUser(id: CRMUser['id'], signal?: AbortSignal) {
+  const { data } = await apiClient.get<CRMUser>(`${CRM_USERS_ENDPOINT}/${id}`, {
+    signal,
+  })
   return data
 }
 
@@ -125,19 +149,24 @@ export async function verifyCRMOTP(email: string, code: string) {
   return data
 }
 
-export async function getCRMMe() {
-  const { data } = await apiClient.get<CRMMe>(`${CRM_AUTH_ENDPOINT}/me`)
+export async function getCRMMe({ signal }: { signal?: AbortSignal } = {}) {
+  const { data } = await apiClient.get<CRMMe>(`${CRM_AUTH_ENDPOINT}/me`, {
+    signal,
+  })
   return data
 }
 
-export async function getAdminUsers() {
-  const { data } = await apiClient.get<AdminUser[]>(CRM_ADMIN_USERS_ENDPOINT)
-  return data
+export async function getAdminUsers({ signal }: { signal?: AbortSignal } = {}) {
+  const { data } = await apiClient.get<AdminUser[]>(CRM_ADMIN_USERS_ENDPOINT, {
+    signal,
+  })
+  return requireList(data)
 }
 
-export async function getAdminUser(id: AdminUser['id']) {
+export async function getAdminUser(id: AdminUser['id'], signal?: AbortSignal) {
   const { data } = await apiClient.get<AdminUser>(
-    `${CRM_ADMIN_USERS_ENDPOINT}/${id}`
+    `${CRM_ADMIN_USERS_ENDPOINT}/${id}`,
+    { signal }
   )
   return data
 }
@@ -165,16 +194,23 @@ export async function deleteAdminUser(id: AdminUser['id']) {
   await apiClient.delete(`${CRM_ADMIN_USERS_ENDPOINT}/${id}`)
 }
 
-export async function getAdminPartners() {
+export async function getAdminPartners({
+  signal,
+}: { signal?: AbortSignal } = {}) {
   const { data } = await apiClient.get<AdminPartner[]>(
-    CRM_ADMIN_PARTNERS_ENDPOINT
+    CRM_ADMIN_PARTNERS_ENDPOINT,
+    { signal }
   )
-  return data
+  return requireList(data)
 }
 
-export async function getAdminPartner(id: AdminPartner['id']) {
+export async function getAdminPartner(
+  id: AdminPartner['id'],
+  signal?: AbortSignal
+) {
   const { data } = await apiClient.get<AdminPartner>(
-    `${CRM_ADMIN_PARTNERS_ENDPOINT}/${id}`
+    `${CRM_ADMIN_PARTNERS_ENDPOINT}/${id}`,
+    { signal }
   )
   return data
 }
@@ -212,16 +248,20 @@ export async function deleteAdminPartner(id: AdminPartner['id']) {
   await apiClient.delete(`${CRM_ADMIN_PARTNERS_ENDPOINT}/${id}`)
 }
 
-export async function getAdminRetreats() {
+export async function getAdminRetreats({
+  signal,
+}: { signal?: AbortSignal } = {}) {
   const { data } = await apiClient.get<AdminEvent[]>(
-    CRM_ADMIN_RETREATS_ENDPOINT
+    CRM_ADMIN_RETREATS_ENDPOINT,
+    { signal }
   )
-  return data
+  return requireList(data)
 }
 
-export async function getAdminRetreat(id: string) {
+export async function getAdminRetreat(id: string, signal?: AbortSignal) {
   const { data } = await apiClient.get<AdminEvent>(
-    `${CRM_ADMIN_RETREATS_ENDPOINT}/${id}`
+    `${CRM_ADMIN_RETREATS_ENDPOINT}/${id}`,
+    { signal }
   )
   return data
 }
@@ -254,16 +294,20 @@ export async function deleteAdminRetreat(id: string) {
   await apiClient.delete(`${CRM_ADMIN_RETREATS_ENDPOINT}/${id}`)
 }
 
-export async function getAdminWorkshops() {
+export async function getAdminWorkshops({
+  signal,
+}: { signal?: AbortSignal } = {}) {
   const { data } = await apiClient.get<AdminEvent[]>(
-    CRM_ADMIN_WORKSHOPS_ENDPOINT
+    CRM_ADMIN_WORKSHOPS_ENDPOINT,
+    { signal }
   )
-  return data
+  return requireList(data)
 }
 
-export async function getAdminWorkshop(id: string) {
+export async function getAdminWorkshop(id: string, signal?: AbortSignal) {
   const { data } = await apiClient.get<AdminEvent>(
-    `${CRM_ADMIN_WORKSHOPS_ENDPOINT}/${id}`
+    `${CRM_ADMIN_WORKSHOPS_ENDPOINT}/${id}`,
+    { signal }
   )
   return data
 }
@@ -296,14 +340,20 @@ export async function deleteAdminWorkshop(id: string) {
   await apiClient.delete(`${CRM_ADMIN_WORKSHOPS_ENDPOINT}/${id}`)
 }
 
-export async function getAdminCourses() {
-  const { data } = await apiClient.get<AdminEvent[]>(CRM_ADMIN_COURSES_ENDPOINT)
-  return data
+export async function getAdminCourses({
+  signal,
+}: { signal?: AbortSignal } = {}) {
+  const { data } = await apiClient.get<AdminEvent[]>(
+    CRM_ADMIN_COURSES_ENDPOINT,
+    { signal }
+  )
+  return requireList(data)
 }
 
-export async function getAdminCourse(id: string) {
+export async function getAdminCourse(id: string, signal?: AbortSignal) {
   const { data } = await apiClient.get<AdminEvent>(
-    `${CRM_ADMIN_COURSES_ENDPOINT}/${id}`
+    `${CRM_ADMIN_COURSES_ENDPOINT}/${id}`,
+    { signal }
   )
   return data
 }
@@ -336,16 +386,20 @@ export async function deleteAdminCourse(id: string) {
   await apiClient.delete(`${CRM_ADMIN_COURSES_ENDPOINT}/${id}`)
 }
 
-export async function getAdminInstructors() {
+export async function getAdminInstructors({
+  signal,
+}: { signal?: AbortSignal } = {}) {
   const { data } = await apiClient.get<AdminInstructor[]>(
-    CRM_ADMIN_INSTRUCTORS_ENDPOINT
+    CRM_ADMIN_INSTRUCTORS_ENDPOINT,
+    { signal }
   )
-  return data
+  return requireList(data)
 }
 
-export async function getAdminInstructor(id: string) {
+export async function getAdminInstructor(id: string, signal?: AbortSignal) {
   const { data } = await apiClient.get<AdminInstructor>(
-    `${CRM_ADMIN_INSTRUCTORS_ENDPOINT}/${id}`
+    `${CRM_ADMIN_INSTRUCTORS_ENDPOINT}/${id}`,
+    { signal }
   )
   return data
 }
@@ -416,16 +470,20 @@ export async function attachEmailToAdminInstructor(id: string, email: string) {
   return data
 }
 
-export async function getAdminLocations() {
+export async function getAdminLocations({
+  signal,
+}: { signal?: AbortSignal } = {}) {
   const { data } = await apiClient.get<AdminLocation[]>(
-    CRM_ADMIN_LOCATIONS_ENDPOINT
+    CRM_ADMIN_LOCATIONS_ENDPOINT,
+    { signal }
   )
-  return data
+  return requireList(data)
 }
 
-export async function getAdminLocation(id: string) {
+export async function getAdminLocation(id: string, signal?: AbortSignal) {
   const { data } = await apiClient.get<AdminLocation>(
-    `${CRM_ADMIN_LOCATIONS_ENDPOINT}/${id}`
+    `${CRM_ADMIN_LOCATIONS_ENDPOINT}/${id}`,
+    { signal }
   )
   return data
 }
@@ -458,16 +516,20 @@ export async function deleteAdminLocation(id: string) {
   await apiClient.delete(`${CRM_ADMIN_LOCATIONS_ENDPOINT}/${id}`)
 }
 
-export async function getAdminInquiries() {
+export async function getAdminInquiries({
+  signal,
+}: { signal?: AbortSignal } = {}) {
   const { data } = await apiClient.get<AdminInquiry[]>(
-    CRM_ADMIN_INQUIRIES_ENDPOINT
+    CRM_ADMIN_INQUIRIES_ENDPOINT,
+    { signal }
   )
-  return data
+  return requireList(data)
 }
 
-export async function getAdminInquiry(id: string) {
+export async function getAdminInquiry(id: string, signal?: AbortSignal) {
   const { data } = await apiClient.get<AdminInquiry>(
-    `${CRM_ADMIN_INQUIRIES_ENDPOINT}/${id}`
+    `${CRM_ADMIN_INQUIRIES_ENDPOINT}/${id}`,
+    { signal }
   )
   return data
 }
@@ -495,11 +557,14 @@ export async function deleteAdminInquiry(id: string) {
   await apiClient.delete(`${CRM_ADMIN_INQUIRIES_ENDPOINT}/${id}`)
 }
 
-export async function getAdminStudios() {
+export async function getAdminStudios({
+  signal,
+}: { signal?: AbortSignal } = {}) {
   const { data } = await apiClient.get<AdminStudio[]>(
-    CRM_ADMIN_STUDIOS_ENDPOINT
+    CRM_ADMIN_STUDIOS_ENDPOINT,
+    { signal }
   )
-  return data
+  return requireList(data)
 }
 
 export async function getAdminStudio(id: string) {
@@ -532,11 +597,14 @@ export async function deleteAdminStudio(id: string) {
   await apiClient.delete(`${CRM_ADMIN_STUDIOS_ENDPOINT}/${id}`)
 }
 
-export async function getAdminSportCards() {
+export async function getAdminSportCards({
+  signal,
+}: { signal?: AbortSignal } = {}) {
   const { data } = await apiClient.get<AdminSportCard[]>(
-    CRM_ADMIN_SPORT_CARDS_ENDPOINT
+    CRM_ADMIN_SPORT_CARDS_ENDPOINT,
+    { signal }
   )
-  return data
+  return requireList(data)
 }
 
 export async function createAdminSportCard(payload: AdminSportCardPayload) {
@@ -562,11 +630,14 @@ export async function deleteAdminSportCard(id: string) {
   await apiClient.delete(`${CRM_ADMIN_SPORT_CARDS_ENDPOINT}/${id}`)
 }
 
-export async function getAdminAmenities() {
+export async function getAdminAmenities({
+  signal,
+}: { signal?: AbortSignal } = {}) {
   const { data } = await apiClient.get<AdminAmenity[]>(
-    CRM_ADMIN_AMENITIES_ENDPOINT
+    CRM_ADMIN_AMENITIES_ENDPOINT,
+    { signal }
   )
-  return data
+  return requireList(data)
 }
 
 export async function createAdminAmenity(payload: AdminAmenityPayload) {
@@ -592,29 +663,41 @@ export async function deleteAdminAmenity(id: string) {
   await apiClient.delete(`${CRM_ADMIN_AMENITIES_ENDPOINT}/${id}`)
 }
 
-export async function getYogaStyles(): Promise<YogaStyle[]> {
-  const { data } = await apiClient.get<YogaStyle[]>('/yoga-styles')
-  return data
+export async function getYogaStyles({ signal }: { signal?: AbortSignal } = {}) {
+  const { data } = await apiClient.get<YogaStyle[]>('/yoga-styles', { signal })
+  return requireList(data)
 }
 
-export async function searchPlaces(q: string): Promise<CityItem[]> {
+export async function searchPlaces(
+  q: string,
+  signal?: AbortSignal
+): Promise<CityItem[]> {
   const { data } = await apiClient.get<CityItem[]>('/places/search', {
+    signal,
     params: { q },
   })
   return data
 }
 
-export async function getDirectoryListings(params: DirectoryListingsParams) {
+export async function getDirectoryListings(
+  params: DirectoryListingsParams,
+  signal?: AbortSignal
+) {
   const { data } = await apiClient.get<DirectoryListingPage>(
     `${CRM_ADMIN_DIRECTORY_ENDPOINT}/listings`,
-    { params }
+    { signal, params }
   )
+  if (!Array.isArray(data?.items)) throw new Error('Invalid listings response')
   return data
 }
 
-export async function getDirectoryListing(externalId: string) {
+export async function getDirectoryListing(
+  externalId: string,
+  signal?: AbortSignal
+) {
   const { data } = await apiClient.get<DirectoryListingDetail>(
-    `${CRM_ADMIN_DIRECTORY_ENDPOINT}/listings/${encodeURIComponent(externalId)}`
+    `${CRM_ADMIN_DIRECTORY_ENDPOINT}/listings/${encodeURIComponent(externalId)}`,
+    { signal }
   )
   return data
 }
@@ -630,18 +713,24 @@ export async function updateDirectoryListing(
   return data
 }
 
-export async function getDirectoryCategories() {
+export async function getDirectoryCategories({
+  signal,
+}: { signal?: AbortSignal } = {}) {
   const { data } = await apiClient.get<DirectoryCategoryOption[]>(
-    `${CRM_ADMIN_DIRECTORY_ENDPOINT}/categories`
+    `${CRM_ADMIN_DIRECTORY_ENDPOINT}/categories`,
+    { signal }
   )
-  return data
+  return requireList(data)
 }
 
-export async function getDirectoryCities() {
+export async function getDirectoryCities({
+  signal,
+}: { signal?: AbortSignal } = {}) {
   const { data } = await apiClient.get<DirectoryCity[]>(
-    `${CRM_ADMIN_DIRECTORY_ENDPOINT}/cities`
+    `${CRM_ADMIN_DIRECTORY_ENDPOINT}/cities`,
+    { signal }
   )
-  return data
+  return requireList(data)
 }
 
 export async function updateDirectoryCity(
@@ -656,13 +745,14 @@ export async function updateDirectoryCity(
 }
 
 export async function getDirectoryRemovalRequests(
-  status?: DirectoryRemovalStatus
+  status?: DirectoryRemovalStatus,
+  signal?: AbortSignal
 ) {
   const { data } = await apiClient.get<DirectoryRemovalRequest[]>(
     `${CRM_ADMIN_DIRECTORY_ENDPOINT}/removal-requests`,
-    { params: status ? { status } : undefined }
+    { signal, params: status ? { status } : undefined }
   )
-  return data
+  return requireList(data)
 }
 
 export async function updateDirectoryRemovalRequest(

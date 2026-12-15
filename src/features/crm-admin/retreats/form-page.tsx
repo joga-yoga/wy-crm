@@ -1,6 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from '@tanstack/react-router'
 import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
@@ -9,7 +8,6 @@ import { ConfigDrawer } from '@/components/config-drawer'
 import { EntityReferenceField } from '@/components/entity-reference-field'
 import { EntityJsonModal } from '@/components/entity-json-modal'
 import { Header } from '@/components/layout/header'
-import { Main } from '@/components/layout/main'
 import { ProfileDropdown } from '@/components/profile-dropdown'
 import { Search } from '@/components/search'
 import { ThemeSwitch } from '@/components/theme-switch'
@@ -18,6 +16,8 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { createAdminRetreat, getAdminRetreat, updateAdminRetreat } from '@/services/api'
+import { EditorMain } from '../editor-main'
+import { useEditorNavigate } from '../use-editor-navigate'
 
 const schema = z.object({
   partner_id: z.string().min(1, 'Partner ID is required'),
@@ -38,7 +38,7 @@ type RetreatFormPageProps = {
 
 export function RetreatFormPage({ mode, eventId }: RetreatFormPageProps) {
   const isEdit = mode === 'edit'
-  const navigate = useNavigate()
+  const navigate = useEditorNavigate()
   const queryClient = useQueryClient()
 
   const form = useForm<Values>({
@@ -54,14 +54,16 @@ export function RetreatFormPage({ mode, eventId }: RetreatFormPageProps) {
     },
   })
 
-  const { data: retreat } = useQuery({
+  const retreatQuery = useQuery({
     queryKey: ['admin-retreat', eventId],
-    queryFn: () => getAdminRetreat(eventId as string),
+    queryFn: ({ signal }) => getAdminRetreat(eventId as string, signal),
     enabled: isEdit && Boolean(eventId),
   })
+  const retreat = retreatQuery.data
 
+  const { isDirty } = form.formState
   useEffect(() => {
-    if (!isEdit || !retreat) return
+    if (isDirty || !isEdit || !retreat) return
     form.reset({
       partner_id: retreat.partner_id ?? retreat.organizer_id ?? '',
       title: retreat.title,
@@ -71,7 +73,7 @@ export function RetreatFormPage({ mode, eventId }: RetreatFormPageProps) {
       currency: retreat.currency ?? '',
       language: retreat.language ?? '',
     })
-  }, [form, isEdit, retreat])
+  }, [isDirty, form, isEdit, retreat])
 
   const createMutation = useMutation({
     mutationFn: createAdminRetreat,
@@ -86,6 +88,7 @@ export function RetreatFormPage({ mode, eventId }: RetreatFormPageProps) {
     mutationFn: ({ id, payload }: { id: string; payload: Record<string, unknown> }) =>
       updateAdminRetreat(id, payload),
     onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['admin-retreat', eventId], refetchType: 'none' })
       await queryClient.invalidateQueries({ queryKey: ['admin-retreats'] })
       toast.success('Retreat updated')
       navigate({ to: '/retreats' })
@@ -103,7 +106,7 @@ export function RetreatFormPage({ mode, eventId }: RetreatFormPageProps) {
         </div>
       </Header>
 
-      <Main className='max-w-2xl'>
+      <EditorMain className='max-w-2xl' reads={isEdit ? [retreatQuery] : []}>
         <div className='mb-4 flex items-start justify-between gap-3'>
           <h2 className='text-2xl font-bold tracking-tight'>
             {isEdit ? 'Edit Retreat' : 'Create Retreat'}
@@ -114,7 +117,7 @@ export function RetreatFormPage({ mode, eventId }: RetreatFormPageProps) {
         <Form {...form}>
           <form
             className='space-y-4'
-            onSubmit={form.handleSubmit(async (values) => {
+            onSubmit={form.handleSubmit((values) => {
               const payload = {
                 partner_id: values.partner_id,
                 title: values.title,
@@ -126,10 +129,10 @@ export function RetreatFormPage({ mode, eventId }: RetreatFormPageProps) {
               }
 
               if (isEdit) {
-                await updateMutation.mutateAsync({ id: eventId as string, payload })
+                updateMutation.mutate({ id: eventId as string, payload })
                 return
               }
-              await createMutation.mutateAsync(payload)
+              createMutation.mutate(payload)
             })}
           >
             <FormField
@@ -189,7 +192,7 @@ export function RetreatFormPage({ mode, eventId }: RetreatFormPageProps) {
             </div>
           </form>
         </Form>
-      </Main>
+      </EditorMain>
     </>
   )
 }

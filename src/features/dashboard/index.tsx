@@ -1,3 +1,4 @@
+import { getRouteApi } from '@tanstack/react-router'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -18,7 +19,11 @@ import { Analytics } from './components/analytics'
 import { Overview } from './components/overview'
 import { RecentSales } from './components/recent-sales'
 
+const route = getRouteApi('/_authenticated/')
+
 export function Dashboard() {
+  const { tab } = route.useSearch()
+  const navigate = route.useNavigate()
   return (
     <>
       {/* ===== Top Heading ===== */}
@@ -42,7 +47,12 @@ export function Dashboard() {
         </div>
         <Tabs
           orientation='vertical'
-          defaultValue='overview'
+          value={tab ?? 'overview'}
+          onValueChange={(value) =>
+            void navigate({
+              search: value === 'analytics' ? { tab: 'analytics' } : {},
+            })
+          }
           className='space-y-4'
         >
           <div className='w-full overflow-x-auto pb-2'>
@@ -195,7 +205,7 @@ export function Dashboard() {
 const topNav = [
   {
     title: 'Overview',
-    href: 'dashboard/overview',
+    href: '/',
     isActive: true,
     disabled: false,
   },

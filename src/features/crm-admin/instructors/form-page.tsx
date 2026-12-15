@@ -1,6 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
@@ -9,7 +8,6 @@ import { ConfigDrawer } from '@/components/config-drawer'
 import { EntityReferenceField } from '@/components/entity-reference-field'
 import { EntityJsonModal } from '@/components/entity-json-modal'
 import { Header } from '@/components/layout/header'
-import { Main } from '@/components/layout/main'
 import { ProfileDropdown } from '@/components/profile-dropdown'
 import { Search } from '@/components/search'
 import { ThemeSwitch } from '@/components/theme-switch'
@@ -31,6 +29,8 @@ import { CitySearchField } from './components/CitySearchField'
 import { YogaStyleSelector } from './components/YogaStyleSelector'
 import { CertificatesField } from './components/CertificatesField'
 import type { CityItem, CertificateItem, InstructorYogaStyleIn } from '@/types/admin-core'
+import { EditorMain } from '../editor-main'
+import { useEditorNavigate } from '../use-editor-navigate'
 
 const CLAIM_STATUS_LABELS: Record<string, string> = {
   claimed: 'Claimed',
@@ -70,6 +70,9 @@ const schema = z.object({
   yoga_styles: z.array(z.any()).optional(),
 })
 
+// The PATCH contract edits profile fields only. Ownership is read-only.
+const editSchema = schema.extend({ partner_id: z.string() })
+
 type Values = z.infer<typeof schema>
 
 type InstructorFormPageProps = {
@@ -79,14 +82,14 @@ type InstructorFormPageProps = {
 
 export function InstructorFormPage({ mode, instructorId }: InstructorFormPageProps) {
   const isEdit = mode === 'edit'
-  const navigate = useNavigate()
+  const navigate = useEditorNavigate()
   const queryClient = useQueryClient()
 
   const [attachEmailValue, setAttachEmailValue] = useState('')
   const [showAttachEmail, setShowAttachEmail] = useState(false)
 
   const form = useForm<Values>({
-    resolver: zodResolver(schema),
+    resolver: zodResolver(isEdit ? editSchema : schema),
     defaultValues: {
       partner_id: '',
       name: '',
@@ -107,14 +110,16 @@ export function InstructorFormPage({ mode, instructorId }: InstructorFormPagePro
     },
   })
 
-  const { data: instructor } = useQuery({
+  const instructorQuery = useQuery({
     queryKey: ['admin-instructor', instructorId],
-    queryFn: () => getAdminInstructor(instructorId as string),
+    queryFn: ({ signal }) => getAdminInstructor(instructorId as string, signal),
     enabled: isEdit && Boolean(instructorId),
   })
+  const instructor = instructorQuery.data
 
+  const { isDirty } = form.formState
   useEffect(() => {
-    if (!isEdit || !instructor) return
+    if (isDirty || !isEdit || !instructor) return
     form.reset({
       partner_id: instructor.partner_id ?? '',
       name: instructor.name,
@@ -134,7 +139,7 @@ export function InstructorFormPage({ mode, instructorId }: InstructorFormPagePro
         description: ys.description ?? null,
       })) as InstructorYogaStyleIn[],
     })
-  }, [form, instructor, isEdit])
+  }, [isDirty, form, instructor, isEdit])
 
   const resolveMutation = useMutation({
     mutationFn: resolveAdminInstructor,
@@ -143,9 +148,8 @@ export function InstructorFormPage({ mode, instructorId }: InstructorFormPagePro
       toast.success(`Instructor resolved — status: ${data.claim_status}`)
       navigate({ to: '/instructors/$instructorId/edit', params: { instructorId: data.instructor_id } })
     },
-    onError: (err: unknown) => {
-      const msg = (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail
-      toast.error(msg ?? 'Failed to resolve instructor')
+    onError: () => {
+      toast.error('Failed to resolve instructor')
     },
   })
 
@@ -162,6 +166,7 @@ export function InstructorFormPage({ mode, instructorId }: InstructorFormPagePro
     mutationFn: ({ id, payload }: { id: string; payload: Record<string, unknown> }) =>
       updateAdminInstructor(id, payload),
     onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['admin-instructor', instructorId], refetchType: 'none' })
       await queryClient.invalidateQueries({ queryKey: ['admin-instructors'] })
       toast.success('Instructor updated')
       navigate({ to: '/instructors' })
@@ -178,9 +183,8 @@ export function InstructorFormPage({ mode, instructorId }: InstructorFormPagePro
       setShowAttachEmail(false)
       setAttachEmailValue('')
     },
-    onError: (err: unknown) => {
-      const msg = (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail
-      toast.error(msg ?? 'Failed to attach email')
+    onError: () => {
+      toast.error('Failed to attach email')
     },
   })
 
@@ -198,7 +202,7 @@ export function InstructorFormPage({ mode, instructorId }: InstructorFormPagePro
         </div>
       </Header>
 
-      <Main className='max-w-2xl'>
+      <EditorMain className='max-w-2xl' reads={isEdit ? [instructorQuery] : []}>
         <div className='mb-4 flex items-start justify-between gap-3'>
           <div className='flex items-center gap-3'>
             <h2 className='text-2xl font-bold tracking-tight'>
@@ -269,12 +273,12 @@ export function InstructorFormPage({ mode, instructorId }: InstructorFormPagePro
         <Form {...form}>
           <form
             className='space-y-6'
-            onSubmit={form.handleSubmit(async (values) => {
+            onSubmit={form.handleSubmit((values) => {
               const emailVal = values.email?.trim() || null
 
               if (!isEdit && emailVal) {
                 // Email-first create: use resolve endpoint (deduplicates, sends invite if new)
-                await resolveMutation.mutateAsync({
+                resolveMutation.mutate({
                   email: emailVal,
                   name: values.name || null,
                   partner_id: values.partner_id,
@@ -284,7 +288,6 @@ export function InstructorFormPage({ mode, instructorId }: InstructorFormPagePro
               }
 
               const payload = {
-                partner_id: values.partner_id,
                 name: values.name,
                 email: emailVal,
                 slug: values.slug?.trim() || null,
@@ -299,10 +302,10 @@ export function InstructorFormPage({ mode, instructorId }: InstructorFormPagePro
               }
 
               if (isEdit) {
-                await updateMutation.mutateAsync({ id: instructorId as string, payload })
+                updateMutation.mutate({ id: instructorId as string, payload })
                 return
               }
-              await createMutation.mutateAsync(payload)
+              createMutation.mutate({ ...payload, partner_id: values.partner_id })
             })}
           >
             <FormField
@@ -312,12 +315,17 @@ export function InstructorFormPage({ mode, instructorId }: InstructorFormPagePro
                 <FormItem>
                   <FormLabel>Partner</FormLabel>
                   <FormControl>
-                    <EntityReferenceField
-                      value={field.value}
-                      onChange={field.onChange}
-                      entityType='partner'
-                      placeholder='Select partner'
-                    />
+                    {isEdit && !field.value ? (
+                      <p className='text-muted-foreground text-sm'>No direct partner</p>
+                    ) : (
+                      <EntityReferenceField
+                        value={field.value}
+                        onChange={field.onChange}
+                        entityType='partner'
+                        placeholder='Select partner'
+                        disabled={isEdit}
+                      />
+                    )}
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -515,7 +523,7 @@ export function InstructorFormPage({ mode, instructorId }: InstructorFormPagePro
             </div>
           </form>
         </Form>
-      </Main>
+      </EditorMain>
     </>
   )
 }

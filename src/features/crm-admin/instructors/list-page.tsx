@@ -8,18 +8,20 @@ import { ConfigDrawer } from '@/components/config-drawer'
 import { Header } from '@/components/layout/header'
 import { Main } from '@/components/layout/main'
 import { ProfileDropdown } from '@/components/profile-dropdown'
+import { ReadStatus } from '@/components/read-status'
 import { Search } from '@/components/search'
 import { ThemeSwitch } from '@/components/theme-switch'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import {
   deleteAdminInstructor,
   getAdminInstructors,
   type InstructorDeleteBlockers,
 } from '@/services/api'
 import { type AdminInstructor } from '@/types/admin-core'
+import { RecordTable } from '../record-table'
 
 const BLOCKER_LABELS: Record<string, string> = {
   events: 'event',
@@ -64,10 +66,13 @@ export function InstructorsListPage() {
   // Set when the API refuses the delete; switches the dialog into force mode.
   const [blockers, setBlockers] = useState<InstructorDeleteBlockers | null>(null)
 
-  const { data = [], isLoading, isFetching } = useQuery({
+  const list = useQuery({
     queryKey: QUERY_KEY,
     queryFn: getAdminInstructors,
   })
+
+  const { data = [], isLoading } = list
+  const blocked = list.isError
 
   const deleteMutation = useMutation({
     mutationFn: deleteAdminInstructor,
@@ -117,8 +122,13 @@ export function InstructorsListPage() {
           </Button>
         </div>
 
-        <div className='overflow-hidden rounded-md border'>
-          <Table>
+        <ReadStatus query={list} label='instructors' />
+        <div
+          hidden={list.isError && !list.data}
+          inert={blocked}
+          className='overflow-hidden rounded-md border'
+        >
+          <RecordTable>
             <TableHeader>
               <TableRow>
                 <TableHead>Name</TableHead>
@@ -130,7 +140,7 @@ export function InstructorsListPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {isLoading || isFetching ? (
+              {isLoading ? (
                 Array.from({ length: 5 }).map((_, idx) => (
                   <TableRow key={idx}>
                     {Array.from({ length: 6 }).map((__, cidx) => (
@@ -152,13 +162,21 @@ export function InstructorsListPage() {
                     <TableCell>{item.name}</TableCell>
                     <TableCell className='text-xs text-muted-foreground'>{item.email || '—'}</TableCell>
                     <TableCell><ClaimStatusBadge status={item.claim_status} /></TableCell>
-                    <TableCell>{item.partner_id}</TableCell>
-                    <TableCell className='max-w-[360px] truncate'>{item.description || '-'}</TableCell>
+                    <TableCell>{item.partner_id ?? 'No direct partner'}</TableCell>
+                    <TableCell className='text-sm'>
+                      {item.description && item.description.length > 120 ? (
+                        <details>
+                          <summary className='cursor-pointer'>Show full bio</summary>
+                          {item.description}
+                        </details>
+                      ) : item.description || '-'}
+                    </TableCell>
                     <TableCell onClick={(event) => event.stopPropagation()}>
                       <div className='flex items-center gap-2' onClick={(event) => event.stopPropagation()}>
                         <Button size='icon' variant='outline' asChild>
                           <Link
                             to='/instructors/$instructorId/edit'
+                            aria-label={`Edit ${item.name}`}
                             params={{ instructorId: item.id }}
                             onClick={(event) => event.stopPropagation()}
                           >
@@ -167,6 +185,7 @@ export function InstructorsListPage() {
                         </Button>
                         <Button
                           size='icon'
+                          aria-label={`Delete ${item.name}`}
                           variant='destructive'
                           onClick={(event) => {
                             event.stopPropagation()
@@ -187,12 +206,13 @@ export function InstructorsListPage() {
                 </TableRow>
               )}
             </TableBody>
-          </Table>
+          </RecordTable>
         </div>
       </Main>
 
       <ConfirmDialog
-        open={Boolean(toDelete)}
+        disabled={blocked}
+        open={!blocked && Boolean(toDelete)}
         onOpenChange={(open) => {
           if (!open) {
             setToDelete(null)

@@ -1,6 +1,6 @@
-import { useLayout } from '@/context/layout-provider'
-import { hasSuperadminRole } from '@/lib/auth'
 import { useAuthStore } from '@/stores/auth-store'
+import { hasSuperadminRole } from '@/lib/auth'
+import { useLayout } from '@/context/layout-provider'
 import {
   Sidebar,
   SidebarContent,
@@ -9,7 +9,7 @@ import {
   SidebarRail,
 } from '@/components/ui/sidebar'
 // import { AppTitle } from './app-title'
-import { sidebarData } from './data/sidebar-data'
+import { sidebarData, visibleGroups } from './data/sidebar-data'
 import { NavGroup } from './nav-group'
 import { NavUser } from './nav-user'
 import { TeamSwitcher } from './team-switcher'
@@ -18,22 +18,7 @@ export function AppSidebar() {
   const { collapsible, variant } = useLayout()
   const roles = useAuthStore((state) => state.auth.user?.role)
   const isSuperadmin = hasSuperadminRole(roles)
-  const filteredGroups = sidebarData.navGroups
-    .map((group) => ({
-      ...group,
-      items: group.items
-        .filter((item) => !item.superadminOnly || isSuperadmin)
-        .map((item) => {
-          if (!('items' in item) || !item.items) return item
-          return {
-            ...item,
-            items: item.items.filter(
-              (subItem) => !subItem.superadminOnly || isSuperadmin
-            ),
-          }
-        }),
-    }))
-    .filter((group) => group.items.length > 0)
+  const filteredGroups = visibleGroups(isSuperadmin)
 
   return (
     <Sidebar collapsible={collapsible} variant={variant}>

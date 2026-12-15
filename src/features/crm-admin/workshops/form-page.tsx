@@ -1,6 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from '@tanstack/react-router'
 import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
@@ -9,7 +8,6 @@ import { ConfigDrawer } from '@/components/config-drawer'
 import { EntityReferenceField } from '@/components/entity-reference-field'
 import { EntityJsonModal } from '@/components/entity-json-modal'
 import { Header } from '@/components/layout/header'
-import { Main } from '@/components/layout/main'
 import { ProfileDropdown } from '@/components/profile-dropdown'
 import { Search } from '@/components/search'
 import { ThemeSwitch } from '@/components/theme-switch'
@@ -18,6 +16,8 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { createAdminWorkshop, getAdminWorkshop, updateAdminWorkshop } from '@/services/api'
+import { EditorMain } from '../editor-main'
+import { useEditorNavigate } from '../use-editor-navigate'
 
 const schema = z.object({
   partner_id: z.string().min(1, 'Partner ID is required'),
@@ -38,7 +38,7 @@ type WorkshopFormPageProps = {
 
 export function WorkshopFormPage({ mode, eventId }: WorkshopFormPageProps) {
   const isEdit = mode === 'edit'
-  const navigate = useNavigate()
+  const navigate = useEditorNavigate()
   const queryClient = useQueryClient()
 
   const form = useForm<Values>({
@@ -54,14 +54,16 @@ export function WorkshopFormPage({ mode, eventId }: WorkshopFormPageProps) {
     },
   })
 
-  const { data: workshop } = useQuery({
+  const workshopQuery = useQuery({
     queryKey: ['admin-workshop', eventId],
-    queryFn: () => getAdminWorkshop(eventId as string),
+    queryFn: ({ signal }) => getAdminWorkshop(eventId as string, signal),
     enabled: isEdit && Boolean(eventId),
   })
+  const workshop = workshopQuery.data
 
+  const { isDirty } = form.formState
   useEffect(() => {
-    if (!isEdit || !workshop) return
+    if (isDirty || !isEdit || !workshop) return
     form.reset({
       partner_id: workshop.partner_id ?? workshop.organizer_id ?? '',
       title: workshop.title,
@@ -71,7 +73,7 @@ export function WorkshopFormPage({ mode, eventId }: WorkshopFormPageProps) {
       currency: workshop.currency ?? '',
       language: workshop.language ?? '',
     })
-  }, [form, isEdit, workshop])
+  }, [isDirty, form, isEdit, workshop])
 
   const createMutation = useMutation({
     mutationFn: createAdminWorkshop,
@@ -86,6 +88,7 @@ export function WorkshopFormPage({ mode, eventId }: WorkshopFormPageProps) {
     mutationFn: ({ id, payload }: { id: string; payload: Record<string, unknown> }) =>
       updateAdminWorkshop(id, payload),
     onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['admin-workshop', eventId], refetchType: 'none' })
       await queryClient.invalidateQueries({ queryKey: ['admin-workshops'] })
       toast.success('Workshop updated')
       navigate({ to: '/workshops' })
@@ -103,7 +106,7 @@ export function WorkshopFormPage({ mode, eventId }: WorkshopFormPageProps) {
         </div>
       </Header>
 
-      <Main className='max-w-2xl'>
+      <EditorMain className='max-w-2xl' reads={isEdit ? [workshopQuery] : []}>
         <div className='mb-4 flex items-start justify-between gap-3'>
           <h2 className='text-2xl font-bold tracking-tight'>
             {isEdit ? 'Edit Workshop' : 'Create Workshop'}
@@ -114,7 +117,7 @@ export function WorkshopFormPage({ mode, eventId }: WorkshopFormPageProps) {
         <Form {...form}>
           <form
             className='space-y-4'
-            onSubmit={form.handleSubmit(async (values) => {
+            onSubmit={form.handleSubmit((values) => {
               const payload = {
                 partner_id: values.partner_id,
                 title: values.title,
@@ -126,10 +129,10 @@ export function WorkshopFormPage({ mode, eventId }: WorkshopFormPageProps) {
               }
 
               if (isEdit) {
-                await updateMutation.mutateAsync({ id: eventId as string, payload })
+                updateMutation.mutate({ id: eventId as string, payload })
                 return
               }
-              await createMutation.mutateAsync(payload)
+              createMutation.mutate(payload)
             })}
           >
             <FormField
@@ -189,7 +192,7 @@ export function WorkshopFormPage({ mode, eventId }: WorkshopFormPageProps) {
             </div>
           </form>
         </Form>
-      </Main>
+      </EditorMain>
     </>
   )
 }

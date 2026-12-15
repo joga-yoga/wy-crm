@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { Link } from '@tanstack/react-router'
+import { Link, useLocation, useRouter } from '@tanstack/react-router'
 import { getDirectoryCities, getDirectoryListings } from '@/services/api'
 import type {
   DirectoryListingsSearch,
@@ -26,12 +26,20 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { ReadStatus } from '@/components/read-status'
 import { DirectoryShell, StateBadge } from './components'
 import {
   DIRECTORY_CITIES_KEY,
   DIRECTORY_LISTINGS_KEY,
   PUBLIC_SITE_URL,
 } from './lib'
+
+declare module '@tanstack/react-router' {
+  interface HistoryState {
+    directorySearch?: DirectoryListingsSearch
+    directoryRow?: string
+  }
+}
 
 const PAGE_SIZE = 50
 const ALL_CITIES = '__all__'
@@ -52,6 +60,11 @@ type Props = {
 }
 
 export function DirectoryListingsPage({ search, onSearchChange }: Props) {
+  const router = useRouter()
+  const origin = useLocation()
+  const selected = origin.state.directoryRow
+  const target = useRef<HTMLAnchorElement>(null)
+  const restored = useRef(false)
   const page = search.page ?? 1
   const state = search.state ?? 'all'
   const [term, setTerm] = useState(search.q ?? '')
@@ -72,18 +85,66 @@ export function DirectoryListingsPage({ search, onSearchChange }: Props) {
     limit: PAGE_SIZE,
     offset: (page - 1) * PAGE_SIZE,
   }
-  const { data, isLoading, isFetching } = useQuery({
+  const listings = useQuery({
     queryKey: [...DIRECTORY_LISTINGS_KEY, params],
-    queryFn: () => getDirectoryListings(params),
+    queryFn: ({ signal }) => getDirectoryListings(params, signal),
     placeholderData: keepPreviousData,
   })
-  const { data: cities = [] } = useQuery({
+  const citiesQuery = useQuery({
     queryKey: DIRECTORY_CITIES_KEY,
     queryFn: getDirectoryCities,
   })
+  const { data: cities = [] } = citiesQuery
 
+  const { data, isLoading, isFetching } = listings
   const items = data?.items ?? []
   const total = data?.total ?? 0
+  useEffect(() => {
+    if (!data || isFetching || listings.isPlaceholderData || listings.isError)
+      return
+    const lastPage = Math.max(1, Math.ceil(data.total / PAGE_SIZE))
+    if (page > lastPage) {
+      onSearchChange({ page: lastPage === 1 ? undefined : lastPage })
+      return
+    }
+    if (!restored.current && target.current) {
+      target.current.focus({ preventScroll: true })
+      target.current.scrollIntoView({ block: 'center' })
+      restored.current = true
+    }
+  }, [
+    data,
+    isFetching,
+    listings.isPlaceholderData,
+    listings.isError,
+    onSearchChange,
+    page,
+  ])
+
+  function editorLink(externalId: string) {
+    return {
+      to: '/directory/$externalId' as const,
+      params: { externalId },
+      state: { directorySearch: search },
+      onClick: (event: React.MouseEvent) => {
+        if (
+          event.metaKey ||
+          event.ctrlKey ||
+          event.shiftKey ||
+          event.altKey ||
+          event.button !== 0
+        )
+          return
+        // Keep the row on the originating entry for native Back as well.
+        router.history.replace(origin.href, {
+          ...origin.state,
+          directoryRow: externalId,
+        })
+        router.history.flush()
+      },
+    }
+  }
+
   const from = total === 0 ? 0 : (page - 1) * PAGE_SIZE + 1
   const to = Math.min(page * PAGE_SIZE, total)
 
@@ -142,7 +203,13 @@ export function DirectoryListingsPage({ search, onSearchChange }: Props) {
         </Select>
       </div>
 
-      <div className='overflow-x-auto rounded-md border'>
+      <ReadStatus query={citiesQuery} label='cities' />
+      <ReadStatus query={listings} label='listings' />
+      <div
+        inert={listings.isError || listings.isPlaceholderData}
+        hidden={listings.isError && !data}
+        className='overflow-x-auto rounded-md border'
+      >
         <Table>
           <TableHeader>
             <TableRow>
@@ -170,9 +237,11 @@ export function DirectoryListingsPage({ search, onSearchChange }: Props) {
                 >
                   <TableCell className='max-w-[320px]'>
                     <Link
-                      to='/directory/$externalId'
-                      params={{ externalId: listing.external_id }}
-                      className='font-medium hover:underline'
+                      {...editorLink(listing.external_id)}
+                      ref={
+                        selected === listing.external_id ? target : undefined
+                      }
+                      className='font-medium hover:underline focus-visible:underline'
                     >
                       {listing.name}
                     </Link>
@@ -224,8 +293,7 @@ export function DirectoryListingsPage({ search, onSearchChange }: Props) {
                       ) : null}
                       <Button size='icon' variant='outline' asChild>
                         <Link
-                          to='/directory/$externalId'
-                          params={{ externalId: listing.external_id }}
+                          {...editorLink(listing.external_id)}
                           aria-label='Edit listing'
                         >
                           <Pencil size={16} />

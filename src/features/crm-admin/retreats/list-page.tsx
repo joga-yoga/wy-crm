@@ -1,6 +1,5 @@
-import { Link } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from '@tanstack/react-router'
 import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { ConfirmDialog } from '@/components/confirm-dialog'
@@ -8,15 +7,19 @@ import { ConfigDrawer } from '@/components/config-drawer'
 import { Header } from '@/components/layout/header'
 import { Main } from '@/components/layout/main'
 import { ProfileDropdown } from '@/components/profile-dropdown'
+import { ReadStatus } from '@/components/read-status'
 import { Search } from '@/components/search'
 import { ThemeSwitch } from '@/components/theme-switch'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { deleteAdminRetreat, getAdminRetreats } from '@/services/api'
 import { useState } from 'react'
 import { type AdminEvent } from '@/types/admin-core'
+import { RecordSearch } from '../record-search'
+import { RecordTable } from '../record-table'
+import { useRecordSearch } from '../use-record-search'
 
 const QUERY_KEY = ['admin-retreats'] as const
 
@@ -25,10 +28,16 @@ export function RetreatsListPage() {
   const queryClient = useQueryClient()
   const [toDelete, setToDelete] = useState<AdminEvent | null>(null)
 
-  const { data = [], isLoading, isFetching } = useQuery({
+  const list = useQuery({
     queryKey: QUERY_KEY,
     queryFn: getAdminRetreats,
   })
+
+  const { data = [], isLoading } = list
+  const { matches, searchProps } = useRecordSearch('retreats', data, (item) => [
+    item.title, item.partner_id,
+  ])
+  const blocked = list.isError
 
   const deleteMutation = useMutation({
     mutationFn: deleteAdminRetreat,
@@ -64,8 +73,14 @@ export function RetreatsListPage() {
           </Button>
         </div>
 
-        <div className='overflow-hidden rounded-md border'>
-          <Table>
+        {list.data && <RecordSearch fields='title or partner ID' {...searchProps} />}
+        <ReadStatus query={list} label='retreats' />
+        <div
+          hidden={list.isError && !list.data}
+          inert={blocked}
+          className='overflow-hidden rounded-md border'
+        >
+          <RecordTable>
             <TableHeader>
               <TableRow>
                 <TableHead>Title</TableHead>
@@ -76,7 +91,7 @@ export function RetreatsListPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {isLoading || isFetching ? (
+              {isLoading ? (
                 Array.from({ length: 5 }).map((_, idx) => (
                   <TableRow key={idx}>
                     {Array.from({ length: 5 }).map((__, cidx) => (
@@ -86,8 +101,8 @@ export function RetreatsListPage() {
                     ))}
                   </TableRow>
                 ))
-              ) : data.length ? (
-                data.map((item) => (
+              ) : matches.length ? (
+                matches.map((item) => (
                   <TableRow
                     key={item.id}
                     className='cursor-pointer'
@@ -106,6 +121,7 @@ export function RetreatsListPage() {
                         <Button size='icon' variant='outline' asChild>
                           <Link
                             to='/retreats/$eventId/edit'
+                            aria-label={`Edit ${item.title || item.id}`}
                             params={{ eventId: item.id }}
                             onClick={(event) => event.stopPropagation()}
                           >
@@ -114,6 +130,7 @@ export function RetreatsListPage() {
                         </Button>
                         <Button
                           size='icon'
+                          aria-label={`Delete ${item.title || item.id}`}
                           variant='destructive'
                           onClick={(event) => {
                             event.stopPropagation()
@@ -129,17 +146,18 @@ export function RetreatsListPage() {
               ) : (
                 <TableRow>
                   <TableCell colSpan={5} className='h-24 text-center'>
-                    No retreats found.
+                    {searchProps.value.trim() ? 'No matching records.' : 'No retreats found.'}
                   </TableCell>
                 </TableRow>
               )}
             </TableBody>
-          </Table>
+          </RecordTable>
         </div>
       </Main>
 
       <ConfirmDialog
-        open={Boolean(toDelete)}
+        disabled={blocked}
+        open={!blocked && Boolean(toDelete)}
         onOpenChange={(open) => {
           if (!open) setToDelete(null)
         }}

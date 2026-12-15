@@ -1,6 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from '@tanstack/react-router'
 import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
@@ -9,7 +8,6 @@ import { ConfigDrawer } from '@/components/config-drawer'
 import { EntityReferenceField } from '@/components/entity-reference-field'
 import { EntityJsonModal } from '@/components/entity-json-modal'
 import { Header } from '@/components/layout/header'
-import { Main } from '@/components/layout/main'
 import { ProfileDropdown } from '@/components/profile-dropdown'
 import { Search } from '@/components/search'
 import { ThemeSwitch } from '@/components/theme-switch'
@@ -18,6 +16,8 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { createAdminCourse, getAdminCourse, updateAdminCourse } from '@/services/api'
+import { EditorMain } from '../editor-main'
+import { useEditorNavigate } from '../use-editor-navigate'
 
 const schema = z.object({
   partner_id: z.string().min(1, 'Partner ID is required'),
@@ -38,7 +38,7 @@ type CourseFormPageProps = {
 
 export function CourseFormPage({ mode, courseId }: CourseFormPageProps) {
   const isEdit = mode === 'edit'
-  const navigate = useNavigate()
+  const navigate = useEditorNavigate()
   const queryClient = useQueryClient()
 
   const form = useForm<Values>({
@@ -54,14 +54,16 @@ export function CourseFormPage({ mode, courseId }: CourseFormPageProps) {
     },
   })
 
-  const { data: course } = useQuery({
+  const courseQuery = useQuery({
     queryKey: ['admin-course', courseId],
-    queryFn: () => getAdminCourse(courseId as string),
+    queryFn: ({ signal }) => getAdminCourse(courseId as string, signal),
     enabled: isEdit && Boolean(courseId),
   })
+  const course = courseQuery.data
 
+  const { isDirty } = form.formState
   useEffect(() => {
-    if (!isEdit || !course) return
+    if (isDirty || !isEdit || !course) return
     form.reset({
       partner_id: course.partner_id ?? course.organizer_id ?? '',
       title: course.title,
@@ -71,7 +73,7 @@ export function CourseFormPage({ mode, courseId }: CourseFormPageProps) {
       currency: course.currency ?? '',
       language: course.language ?? '',
     })
-  }, [form, isEdit, course])
+  }, [isDirty, form, isEdit, course])
 
   const createMutation = useMutation({
     mutationFn: createAdminCourse,
@@ -86,6 +88,7 @@ export function CourseFormPage({ mode, courseId }: CourseFormPageProps) {
     mutationFn: ({ id, payload }: { id: string; payload: Record<string, unknown> }) =>
       updateAdminCourse(id, payload),
     onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['admin-course', courseId], refetchType: 'none' })
       await queryClient.invalidateQueries({ queryKey: ['admin-courses'] })
       toast.success('Course updated')
       navigate({ to: '/courses' })
@@ -103,7 +106,7 @@ export function CourseFormPage({ mode, courseId }: CourseFormPageProps) {
         </div>
       </Header>
 
-      <Main className='max-w-2xl'>
+      <EditorMain className='max-w-2xl' reads={isEdit ? [courseQuery] : []}>
         <div className='mb-4 flex items-start justify-between gap-3'>
           <h2 className='text-2xl font-bold tracking-tight'>
             {isEdit ? 'Edit Course' : 'Create Course'}
@@ -114,7 +117,7 @@ export function CourseFormPage({ mode, courseId }: CourseFormPageProps) {
         <Form {...form}>
           <form
             className='space-y-4'
-            onSubmit={form.handleSubmit(async (values) => {
+            onSubmit={form.handleSubmit((values) => {
               const payload = {
                 partner_id: values.partner_id,
                 title: values.title,
@@ -126,10 +129,10 @@ export function CourseFormPage({ mode, courseId }: CourseFormPageProps) {
               }
 
               if (isEdit) {
-                await updateMutation.mutateAsync({ id: courseId as string, payload })
+                updateMutation.mutate({ id: courseId as string, payload })
                 return
               }
-              await createMutation.mutateAsync(payload)
+              createMutation.mutate(payload)
             })}
           >
             <FormField
@@ -189,7 +192,7 @@ export function CourseFormPage({ mode, courseId }: CourseFormPageProps) {
             </div>
           </form>
         </Form>
-      </Main>
+      </EditorMain>
     </>
   )
 }

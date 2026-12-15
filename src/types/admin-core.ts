@@ -69,7 +69,7 @@ export interface CertificateItem {
 
 export interface AdminInstructor {
   id: string
-  partner_id: string
+  partner_id: string | null
   organizer_id?: string
   name: string
   email: string | null
