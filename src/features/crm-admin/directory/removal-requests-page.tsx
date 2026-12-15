@@ -15,11 +15,11 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ConfirmDialog } from '@/components/confirm-dialog'
+import { ReadStatus } from '@/components/read-status'
 import { DirectoryShell } from './components'
 import {
   DIRECTORY_LISTINGS_KEY,
   DIRECTORY_REMOVAL_REQUESTS_KEY,
-  apiErrorMessage,
   directoryListingKey,
   formatDate,
 } from './lib'
@@ -40,11 +40,15 @@ export function DirectoryRemovalRequestsPage() {
   const [filter, setFilter] = useState<Filter>('pending')
   const [toGrant, setToGrant] = useState<DirectoryRemovalRequest | null>(null)
 
-  const { data: requests = [], isLoading } = useQuery({
+  const requestsQuery = useQuery({
     queryKey: [...DIRECTORY_REMOVAL_REQUESTS_KEY, filter],
-    queryFn: () =>
-      getDirectoryRemovalRequests(filter === 'all' ? undefined : filter),
+    queryFn: ({ signal }) =>
+      getDirectoryRemovalRequests(
+        filter === 'all' ? undefined : filter,
+        signal
+      ),
   })
+  const { data: requests = [], isLoading } = requestsQuery
 
   const mutation = useMutation({
     mutationFn: ({
@@ -71,8 +75,7 @@ export function DirectoryRemovalRequestsPage() {
       )
       setToGrant(null)
     },
-    onError: (err) =>
-      toast.error(apiErrorMessage(err, 'Could not update the request')),
+    onError: () => toast.error('Could not update the request'),
   })
 
   return (
@@ -92,13 +95,14 @@ export function DirectoryRemovalRequestsPage() {
         </TabsList>
       </Tabs>
 
-      {isLoading ? (
+      <ReadStatus query={requestsQuery} label='removal requests' />
+      {requestsQuery.isError && !requestsQuery.data ? null : isLoading ? (
         <div className='space-y-3'>
           <Skeleton className='h-28 w-full' />
           <Skeleton className='h-28 w-full' />
         </div>
       ) : requests.length ? (
-        <div className='space-y-3'>
+        <div inert={requestsQuery.isError} className='space-y-3'>
           {requests.map((request) => (
             <article
               key={request.id}
@@ -160,7 +164,7 @@ export function DirectoryRemovalRequestsPage() {
       )}
 
       <ConfirmDialog
-        open={Boolean(toGrant)}
+        open={!requestsQuery.isError && Boolean(toGrant)}
         onOpenChange={(open) => {
           if (!open) setToGrant(null)
         }}

@@ -18,8 +18,9 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { ReadStatus } from '@/components/read-status'
 import { DirectoryShell } from './components'
-import { DIRECTORY_CITIES_KEY, PUBLIC_SITE_URL, apiErrorMessage } from './lib'
+import { DIRECTORY_CITIES_KEY, PUBLIC_SITE_URL } from './lib'
 
 function LocativeCell({ city }: { city: DirectoryCity }) {
   const queryClient = useQueryClient()
@@ -36,8 +37,7 @@ function LocativeCell({ city }: { city: DirectoryCity }) {
       )
       toast.success(`Saved "${updated.locative ?? '—'}" for ${updated.name}`)
     },
-    onError: (err) =>
-      toast.error(apiErrorMessage(err, 'Could not save the locative')),
+    onError: () => toast.error('Could not save the locative'),
   })
 
   return (
@@ -70,10 +70,11 @@ function LocativeCell({ city }: { city: DirectoryCity }) {
 export function DirectoryCitiesPage() {
   const [filter, setFilter] = useState('')
   const [publishedOnly, setPublishedOnly] = useState(true)
-  const { data: cities = [], isLoading } = useQuery({
+  const citiesQuery = useQuery({
     queryKey: DIRECTORY_CITIES_KEY,
     queryFn: getDirectoryCities,
   })
+  const { data: cities = [], isLoading } = citiesQuery
 
   const rows = useMemo(() => {
     const term = filter.trim().toLowerCase()
@@ -113,7 +114,12 @@ export function DirectoryCitiesPage() {
         ) : null}
       </div>
 
-      <div className='overflow-x-auto rounded-md border'>
+      <ReadStatus query={citiesQuery} label='cities' />
+      <div
+        inert={citiesQuery.isError}
+        hidden={citiesQuery.isError && !citiesQuery.data}
+        className='overflow-x-auto rounded-md border'
+      >
         <Table>
           <TableHeader>
             <TableRow>

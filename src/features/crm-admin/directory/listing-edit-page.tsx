@@ -1,9 +1,9 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, type ReactNode } from 'react'
 import { z } from 'zod'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link } from '@tanstack/react-router'
+import { Link, useBlocker, useLocation } from '@tanstack/react-router'
 import {
   getDirectoryCategories,
   getDirectoryListing,
@@ -34,6 +34,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { EntityJsonModal } from '@/components/entity-json-modal'
+import { ReadStatus } from '@/components/read-status'
 import { DirectoryShell, StateBadge } from './components'
 import {
   CATEGORY_KIND_LABELS,
@@ -43,7 +44,6 @@ import {
   FIELD_LABELS,
   PUBLIC_SITE_URL,
   STATE_META,
-  apiErrorMessage,
   directoryListingKey,
   formatDate,
 } from './lib'
@@ -162,29 +162,23 @@ export function DirectoryListingEditPage({
 }: {
   externalId: string
 }) {
-  const {
-    data: listing,
-    isLoading,
-    error,
-  } = useQuery({
+  const detail = useQuery({
     queryKey: directoryListingKey(externalId),
-    queryFn: () => getDirectoryListing(externalId),
+    queryFn: ({ signal }) => getDirectoryListing(externalId, signal),
   })
-  const { data: categories = [] } = useQuery({
+  const { data: listing, error, isLoading } = detail
+  const categoriesQuery = useQuery({
     queryKey: DIRECTORY_CATEGORIES_KEY,
     queryFn: getDirectoryCategories,
     staleTime: 5 * 60_000,
   })
+  const { data: categories = [] } = categoriesQuery
 
   if (isLoading || !listing) {
     return (
       <DirectoryShell title='Edit listing'>
         {error ? (
-          <Alert variant='destructive'>
-            <AlertDescription>
-              {apiErrorMessage(error, 'Could not load the listing')}
-            </AlertDescription>
-          </Alert>
+          <ReadStatus query={detail} label='listing' />
         ) : (
           <div className='space-y-3'>
             <Skeleton className='h-10 w-full' />
@@ -197,6 +191,13 @@ export function DirectoryListingEditPage({
 
   return (
     <ListingEditor
+      blocked={detail.isError || categoriesQuery.isError}
+      status={
+        <>
+          <ReadStatus query={detail} label='listing' />
+          <ReadStatus query={categoriesQuery} label='categories' />
+        </>
+      }
       key={externalId}
       externalId={externalId}
       listing={listing}
@@ -213,6 +214,8 @@ export function DirectoryListingEditPage({
  * field still read `undefined`, `categories.includes` threw, and the CRM showed its 500 screen.
  */
 function ListingEditor({
+  blocked,
+  status,
   externalId,
   listing,
   categories,
@@ -220,7 +223,12 @@ function ListingEditor({
   externalId: string
   listing: DirectoryListingDetail
   categories: DirectoryCategoryOption[]
+  blocked: boolean
+  status: ReactNode
 }) {
+  const origin = useLocation({
+    select: (location) => location.state.directorySearch,
+  })
   const queryClient = useQueryClient()
   const initial = useMemo(() => toValues(listing), [listing])
   const form = useForm<Values>({
@@ -228,12 +236,20 @@ function ListingEditor({
     defaultValues: initial,
   })
 
-  // After a save the query cache holds the server's copy; start the form from it.
+  const { isDirty } = form.formState
+  useBlocker({
+    disabled: !isDirty,
+    enableBeforeUnload: isDirty,
+    shouldBlockFn: ({ next }) =>
+      next.pathname !== '/sign-in' &&
+      !window.confirm('Discard unsaved changes?'),
+  })
   useEffect(() => {
-    form.reset(initial)
-  }, [form, initial])
+    if (!isDirty) form.reset(initial)
+  }, [form, initial, isDirty])
 
   const onSaved = async (updated: DirectoryListingDetail) => {
+    form.reset(toValues(updated))
     queryClient.setQueryData(directoryListingKey(externalId), updated)
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: DIRECTORY_LISTINGS_KEY }),
@@ -248,8 +264,7 @@ function ListingEditor({
       await onSaved(updated)
       toast.success('Saved. The public site picks it up within a few minutes.')
     },
-    onError: (err) =>
-      toast.error(apiErrorMessage(err, 'Could not save the listing')),
+    onError: () => toast.error('Could not save the listing'),
   })
 
   const resetMutation = useMutation({
@@ -261,8 +276,7 @@ function ListingEditor({
         `${FIELD_LABELS[field] ?? field} will follow the source again from the next import.`
       )
     },
-    onError: (err) =>
-      toast.error(apiErrorMessage(err, 'Could not reset the field')),
+    onError: () => toast.error('Could not reset the field'),
   })
 
   const categoryGroups = useMemo(
@@ -278,7 +292,6 @@ function ListingEditor({
   const editedFields = listing.edited_fields.filter(
     (field) => field !== 'city_slug'
   )
-  const isDirty = form.formState.isDirty
   const isSaving = saveMutation.isPending || resetMutation.isPending
   const website = officialWebsite(listing.website)
   const managedStudio = listing.claimed_studio
@@ -295,15 +308,33 @@ function ListingEditor({
       title={listing.name}
       description={[listing.address, listing.city].filter(Boolean).join(' · ')}
       actions={
-        <Button variant='outline' asChild>
-          <Link to='/directory'>
-            <ArrowLeft size={16} />
-            All listings
-          </Link>
-        </Button>
+        <div className='flex flex-wrap gap-2'>
+          {origin && (
+            <Button variant='outline' asChild>
+              <Link
+                to='/directory'
+                search={origin}
+                state={{ directoryRow: externalId }}
+              >
+                <ArrowLeft size={16} />
+                Back to results
+              </Link>
+            </Button>
+          )}
+          <Button variant='outline' asChild>
+            <Link to='/directory'>
+              <ArrowLeft size={16} />
+              All listings
+            </Link>
+          </Button>
+        </div>
       }
     >
-      <div className='grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]'>
+      {status}
+      <div
+        inert={blocked}
+        className='grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]'
+      >
         <Form {...form}>
           <form
             className='space-y-5'
