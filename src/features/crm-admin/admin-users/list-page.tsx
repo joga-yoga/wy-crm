@@ -1,6 +1,5 @@
-import { Link } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from '@tanstack/react-router'
 import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -9,14 +8,16 @@ import { ConfigDrawer } from '@/components/config-drawer'
 import { Header } from '@/components/layout/header'
 import { Main } from '@/components/layout/main'
 import { ProfileDropdown } from '@/components/profile-dropdown'
+import { ReadStatus } from '@/components/read-status'
 import { Search } from '@/components/search'
 import { ThemeSwitch } from '@/components/theme-switch'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { deleteAdminUser, getAdminUsers, getCRMUsers } from '@/services/api'
 import { type AdminUser } from '@/types/admin-user'
+import { RecordTable } from '../record-table'
 
 const QUERY_KEY = ['admin-users'] as const
 
@@ -25,10 +26,14 @@ export function AdminUsersListPage() {
   const queryClient = useQueryClient()
   const [toDelete, setToDelete] = useState<AdminUser | null>(null)
 
-  const { data = [], isLoading, isFetching } = useQuery({ queryKey: QUERY_KEY, queryFn: getAdminUsers })
-  const { data: crmUsers = [] } = useQuery({ queryKey: ['crm-users'], queryFn: getCRMUsers })
+  const list = useQuery({ queryKey: QUERY_KEY, queryFn: getAdminUsers })
+  const managers = useQuery({ queryKey: ['crm-users'], queryFn: getCRMUsers })
 
+  const { data: crmUsers = [] } = managers
   const crmUserById = new Map(crmUsers.map((crmUser) => [crmUser.id, crmUser]))
+
+  const { data = [], isLoading } = list
+  const blocked = list.isError || managers.isError
 
   const deleteMutation = useMutation({
     mutationFn: deleteAdminUser,
@@ -64,8 +69,14 @@ export function AdminUsersListPage() {
           </Button>
         </div>
 
-        <div className='overflow-hidden rounded-md border'>
-          <Table>
+        <ReadStatus query={list} label='app users' />
+        <ReadStatus query={managers} label='CRM managers' />
+        <div
+          hidden={list.isError && !list.data}
+          inert={blocked}
+          className='overflow-hidden rounded-md border'
+        >
+          <RecordTable>
             <TableHeader>
               <TableRow>
                 <TableHead>Email</TableHead>
@@ -76,7 +87,7 @@ export function AdminUsersListPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {isLoading || isFetching ? (
+              {isLoading ? (
                 Array.from({ length: 5 }).map((_, idx) => (
                   <TableRow key={idx}>
                     {Array.from({ length: 6 }).map((__, cidx) => (
@@ -117,6 +128,7 @@ export function AdminUsersListPage() {
                         <Button size='icon' variant='outline' asChild>
                           <Link
                             to='/admin-users/$userId/edit'
+                            aria-label={`Edit ${item.email}`}
                             params={{ userId: item.id }}
                             onClick={(event) => event.stopPropagation()}
                           >
@@ -125,6 +137,7 @@ export function AdminUsersListPage() {
                         </Button>
                         <Button
                           size='icon'
+                          aria-label={`Delete ${item.email}`}
                           variant='destructive'
                           onClick={(event) => {
                             event.stopPropagation()
@@ -146,12 +159,13 @@ export function AdminUsersListPage() {
                 </TableRow>
               )}
             </TableBody>
-          </Table>
+          </RecordTable>
         </div>
       </Main>
 
       <ConfirmDialog
-        open={Boolean(toDelete)}
+        disabled={blocked}
+        open={!blocked && Boolean(toDelete)}
         onOpenChange={(open) => {
           if (!open) setToDelete(null)
         }}
