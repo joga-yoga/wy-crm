@@ -765,6 +765,7 @@ export async function confirmRemoval({
     revision: string
     cleanup_failed: number
     media_retained: number
+    catalogue_refresh_failed?: boolean
   }>('/crm/admin/removals/confirm', { ...target, revision })
   if (data?.revision !== revision) throw new Error('Unconfirmed response')
   return data

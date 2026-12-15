@@ -64,6 +64,11 @@ function Review({ target: initial, onClose }: Props) {
         )
       else if (receipt.media_retained) toast.success('Deleted. Files still in use were kept.')
       else toast.success(target.scope === 'membership' ? 'Membership removed' : 'Deleted')
+      if (receipt.catalogue_refresh_failed)
+        toast.warning(
+          'Deletion committed. Public pages may still show old data. Contact support and do not retry.',
+          { duration: 12000 }
+        )
       await refresh()
       onClose()
     },
