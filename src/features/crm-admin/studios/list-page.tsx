@@ -1,38 +1,13 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Edit, Plus, Trash2 } from 'lucide-react'
 import { Fragment, useMemo, useState } from 'react'
-import { toast } from 'sonner'
-import { ConfirmDialog } from '@/components/confirm-dialog'
-import { ConfigDrawer } from '@/components/config-drawer'
-import { Header } from '@/components/layout/header'
-import { Main } from '@/components/layout/main'
-import { ProfileDropdown } from '@/components/profile-dropdown'
-import { ReadStatus } from '@/components/read-status'
-import { Search } from '@/components/search'
-import { ThemeSwitch } from '@/components/theme-switch'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Skeleton } from '@/components/ui/skeleton'
-import { Switch } from '@/components/ui/switch'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Textarea } from '@/components/ui/textarea'
-import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { getRouteApi } from '@tanstack/react-router'
 import {
   createAdminAmenity,
   createAdminSportCard,
   createAdminStudio,
   deleteAdminAmenity,
   deleteAdminSportCard,
-  deleteAdminStudio,
+  getClassTemplates,
   getAdminAmenities,
   getAdminSportCards,
   getAdminStudios,
@@ -48,7 +23,30 @@ import type {
   AdminStudio,
   AdminStudioPayload,
 } from '@/types/admin-studio'
+import type { RemovalTarget } from '@/types/removal'
+import { Edit, Plus, Trash2 } from 'lucide-react'
+import { toast } from 'sonner'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Skeleton } from '@/components/ui/skeleton'
+import { Switch } from '@/components/ui/switch'
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Textarea } from '@/components/ui/textarea'
+import { ConfigDrawer } from '@/components/config-drawer'
+import { Header } from '@/components/layout/header'
+import { Main } from '@/components/layout/main'
+import { ProfileDropdown } from '@/components/profile-dropdown'
+import { ReadStatus } from '@/components/read-status'
+import { Search } from '@/components/search'
+import { ThemeSwitch } from '@/components/theme-switch'
+import { RemovalDialog } from '@/features/crm-admin/removal-dialog'
+import { RecordSearch } from '../record-search'
 import { RecordTable } from '../record-table'
+import { useRecordSearch } from '../use-record-search'
 
 const STUDIOS_KEY = ['admin-studios'] as const
 const SPORT_CARDS_KEY = ['admin-sport-cards'] as const
@@ -113,28 +111,62 @@ function studioPayload(values: StudioFormState): AdminStudioPayload {
   }
 }
 
+type RemoveAction = (target: RemovalTarget) => void
+
+function ClassTemplates({ onRemove }: { onRemove: RemoveAction }) {
+  const list = useQuery({ queryKey: ['admin-class-templates'], queryFn: getClassTemplates })
+  const { matches, searchProps } = useRecordSearch('class-templates', list.data ?? [], (item) => [
+    item.title,
+    item.id,
+  ])
+  return (
+    <>
+      <ReadStatus query={list} label='class templates' />
+      {list.data && <RecordSearch fields='title or ID' {...searchProps} />}
+      {list.isLoading && <p role='status'>Loading class templates…</p>}
+      {list.data && !matches.length && <p>No class templates found.</p>}
+      {matches.map((item) => (
+        <div key={item.id} className='flex flex-wrap items-center justify-between gap-2 border-b pb-2'>
+          <span className='break-all'>
+            {item.title} · {item.id}
+          </span>
+          <Button
+            disabled={list.isError}
+            variant='destructive'
+            onClick={() => onRemove({ scope: 'class', id: item.id })}
+          >
+            Delete entire series
+          </Button>
+        </div>
+      ))}
+    </>
+  )
+}
+
 function StudioDialog({
-  open,
-  onOpenChange,
-  value,
-  onChange,
+  studio,
+  onRemove,
+  onClose,
   onSubmit,
   isPending,
-  editing,
 }: {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  value: StudioFormState
-  onChange: (value: StudioFormState) => void
-  onSubmit: () => void
+  onClose: () => void
+  onSubmit: (value: StudioFormState) => void
   isPending: boolean
-  editing: boolean
+  studio?: AdminStudio
+  onRemove: RemoveAction
 }) {
+  const [value, onChange] = useState(() => (studio ? studioToForm(studio) : emptyStudioForm))
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className='max-w-2xl'>
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose()
+      }}
+    >
+      <DialogContent className='max-h-[90dvh] max-w-2xl overflow-y-auto'>
         <DialogHeader>
-          <DialogTitle>{editing ? 'Edit studio' : 'Create studio'}</DialogTitle>
+          <DialogTitle>{studio ? 'Edit studio' : 'Create studio'}</DialogTitle>
         </DialogHeader>
         <div className='grid gap-4 md:grid-cols-2'>
           <label className='space-y-1'>
@@ -197,11 +229,35 @@ function StudioDialog({
             <span className='text-sm'>Accepts sport cards</span>
           </div>
         </div>
+        {studio?.rooms?.map((room) => (
+          <div key={room.id} className='flex flex-wrap items-center justify-between gap-2'>
+            <span className='break-all'>{room.name}</span>
+            <Button
+              disabled={isPending}
+              variant='outline'
+              onClick={() => onRemove({ scope: 'room', id: room.id })}
+            >
+              Delete room
+            </Button>
+          </div>
+        ))}
+        {studio?.instructor_links?.map((link) => (
+          <div key={link.instructor_id} className='flex flex-wrap items-center justify-between gap-2'>
+            <span className='break-all'>Instructor · {link.instructor_id}</span>
+            <Button
+              disabled={isPending}
+              variant='outline'
+              onClick={() => onRemove({ scope: 'membership', studio_id: studio.id, id: link.instructor_id })}
+            >
+              Remove membership
+            </Button>
+          </div>
+        ))}
         <DialogFooter>
-          <Button variant='outline' onClick={() => onOpenChange(false)}>
+          <Button variant='outline' onClick={onClose}>
             Cancel
           </Button>
-          <Button disabled={isPending || !value.name.trim()} onClick={onSubmit}>
+          <Button disabled={isPending || !value.name.trim()} onClick={() => onSubmit(value)}>
             {isPending ? 'Saving...' : 'Save'}
           </Button>
         </DialogFooter>
@@ -332,7 +388,9 @@ function CataloguePanel<T extends { id: string; name: string; slug: string }>(pr
                 <TableRow key={item.id}>
                   <TableCell>{item.name}</TableCell>
                   <TableCell className='text-xs text-muted-foreground'>{item.slug}</TableCell>
-                  <TableCell className='text-xs text-muted-foreground'>{props.metaValue(item) || '—'}</TableCell>
+                  <TableCell className='text-xs text-muted-foreground'>
+                    {props.metaValue(item) || '—'}
+                  </TableCell>
                   <TableCell>
                     <div className='flex gap-1'>
                       <Button
@@ -348,7 +406,12 @@ function CataloguePanel<T extends { id: string; name: string; slug: string }>(pr
                       >
                         <Edit size={14} />
                       </Button>
-                      <Button aria-label={`Delete ${item.name}`} size='icon' variant='destructive' onClick={() => props.onDelete(item.id)}>
+                      <Button
+                        aria-label={`Delete ${item.name}`}
+                        size='icon'
+                        variant='destructive'
+                        onClick={() => props.onDelete(item.id)}
+                      >
                         <Trash2 size={14} />
                       </Button>
                     </div>
@@ -369,18 +432,25 @@ function CataloguePanel<T extends { id: string; name: string; slug: string }>(pr
   )
 }
 
+const route = getRouteApi('/_authenticated/studios/')
+
 export function StudiosListPage() {
+  const { studio: requested } = route.useSearch()
+  const navigate = route.useNavigate()
   const queryClient = useQueryClient()
-  const [studioDialogOpen, setStudioDialogOpen] = useState(false)
-  const [studioForm, setStudioForm] = useState<StudioFormState>(emptyStudioForm)
-  const [editingStudio, setEditingStudio] = useState<AdminStudio | null>(null)
-  const [toDelete, setToDelete] = useState<AdminStudio | null>(null)
+  const [creating, setCreating] = useState(false)
+  function closeStudio() {
+    setCreating(false)
+    if (requested) void navigate({ search: {}, replace: true })
+  }
+  const [toDelete, setToDelete] = useState<RemovalTarget | null>(null)
 
   const studiosQuery = useQuery({
     queryKey: STUDIOS_KEY,
     queryFn: getAdminStudios,
   })
   const { data: studios = [], isLoading: studiosLoading } = studiosQuery
+  const editingStudio = studios.find((studio) => studio.id === requested)
   const sportCardsQuery = useQuery({
     queryKey: SPORT_CARDS_KEY,
     queryFn: getAdminSportCards,
@@ -397,7 +467,7 @@ export function StudiosListPage() {
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: STUDIOS_KEY })
       toast.success('Studio created')
-      setStudioDialogOpen(false)
+      closeStudio()
     },
   })
   const updateStudioMutation = useMutation({
@@ -406,18 +476,9 @@ export function StudiosListPage() {
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: STUDIOS_KEY })
       toast.success('Studio updated')
-      setStudioDialogOpen(false)
+      closeStudio()
     },
   })
-  const deleteStudioMutation = useMutation({
-    mutationFn: deleteAdminStudio,
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: STUDIOS_KEY })
-      toast.success('Studio deleted')
-      setToDelete(null)
-    },
-  })
-
   const sportCardMutations = {
     create: useMutation({
       mutationFn: createAdminSportCard,
@@ -479,9 +540,7 @@ export function StudiosListPage() {
           </div>
           <Button
             onClick={() => {
-              setEditingStudio(null)
-              setStudioForm(emptyStudioForm)
-              setStudioDialogOpen(true)
+              setCreating(true)
             }}
           >
             <Plus size={16} />
@@ -489,6 +548,14 @@ export function StudiosListPage() {
           </Button>
         </div>
 
+        {requested && !editingStudio && studiosQuery.isSuccess && !studiosQuery.isFetching && (
+          <p role='alert'>
+            Studio no longer available.{' '}
+            <Button variant='link' onClick={closeStudio}>
+              Dismiss
+            </Button>
+          </p>
+        )}
         <div className='grid gap-3 md:grid-cols-3'>
           <div className='rounded-md border p-4'>
             <p className='text-sm text-muted-foreground'>Total studios</p>
@@ -508,10 +575,18 @@ export function StudiosListPage() {
           <TabsList>
             <TabsTrigger value='studios'>Studios</TabsTrigger>
             <TabsTrigger value='catalogues'>Catalogues</TabsTrigger>
+            <TabsTrigger value='classes'>Class templates</TabsTrigger>
           </TabsList>
+          <TabsContent value='classes' className='space-y-4'>
+            <ClassTemplates onRemove={setToDelete} />
+          </TabsContent>
           <TabsContent value='studios' className='space-y-4'>
             <ReadStatus query={studiosQuery} label='studios' />
-            <div hidden={studiosQuery.isError && !studiosQuery.data} inert={studiosQuery.isError} className='overflow-hidden rounded-md border'>
+            <div
+              hidden={studiosQuery.isError && !studiosQuery.data}
+              inert={studiosQuery.isError}
+              className='overflow-hidden rounded-md border'
+            >
               <RecordTable>
                 <TableHeader>
                   <TableRow>
@@ -540,7 +615,9 @@ export function StudiosListPage() {
                           <TableCell>
                             <div>
                               <p className='font-medium'>{studio.name}</p>
-                              <p className='text-xs text-muted-foreground'>{studio.address || studio.slug || '—'}</p>
+                              <p className='text-xs text-muted-foreground'>
+                                {studio.address || studio.slug || '—'}
+                              </p>
                             </div>
                           </TableCell>
                           <TableCell>
@@ -557,14 +634,17 @@ export function StudiosListPage() {
                                 size='icon'
                                 variant='outline'
                                 onClick={() => {
-                                  setEditingStudio(studio)
-                                  setStudioForm(studioToForm(studio))
-                                  setStudioDialogOpen(true)
+                                  void navigate({ search: { studio: studio.id }, replace: true })
                                 }}
                               >
                                 <Edit size={16} />
                               </Button>
-                              <Button aria-label={`Delete ${studio.name}`} size='icon' variant='destructive' onClick={() => setToDelete(studio)}>
+                              <Button
+                                aria-label={`Delete ${studio.name}`}
+                                size='icon'
+                                variant='destructive'
+                                onClick={() => setToDelete({ scope: 'studio', id: studio.id })}
+                              >
                                 <Trash2 size={16} />
                               </Button>
                             </div>
@@ -645,34 +725,22 @@ export function StudiosListPage() {
         </Tabs>
       </Main>
 
-      <StudioDialog
-        open={studioDialogOpen && (!studiosQuery.isError || !!studiosQuery.data)}
-        onOpenChange={setStudioDialogOpen}
-        value={studioForm}
-        onChange={setStudioForm}
-        editing={Boolean(editingStudio)}
-        isPending={studiosQuery.isError || createStudioMutation.isPending || updateStudioMutation.isPending}
-        onSubmit={() => {
-          const payload = studioPayload(studioForm)
-          if (editingStudio) updateStudioMutation.mutate({ id: editingStudio.id, payload })
-          else createStudioMutation.mutate(payload)
-        }}
-      />
+      {(creating || editingStudio) && (
+        <StudioDialog
+          key={editingStudio?.id ?? 'create'}
+          studio={editingStudio}
+          onRemove={setToDelete}
+          onClose={closeStudio}
+          isPending={studiosQuery.isError || createStudioMutation.isPending || updateStudioMutation.isPending}
+          onSubmit={(value) => {
+            const payload = studioPayload(value)
+            if (editingStudio) updateStudioMutation.mutate({ id: editingStudio.id, payload })
+            else createStudioMutation.mutate(payload)
+          }}
+        />
+      )}
 
-      <ConfirmDialog
-        open={!studiosQuery.isError && Boolean(toDelete)}
-        onOpenChange={(open) => {
-          if (!open) setToDelete(null)
-        }}
-        title='Delete Studio'
-        desc={toDelete ? `Delete ${toDelete.name}?` : 'Delete studio?'}
-        destructive
-        confirmText='Delete'
-        isLoading={deleteStudioMutation.isPending}
-        handleConfirm={() => {
-          if (toDelete) deleteStudioMutation.mutate(toDelete.id)
-        }}
-      />
+      {toDelete && <RemovalDialog target={toDelete} onClose={() => setToDelete(null)} />}
     </>
   )
 }

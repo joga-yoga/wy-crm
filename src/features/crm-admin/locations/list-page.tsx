@@ -1,9 +1,8 @@
 import { Link, useNavigate } from '@tanstack/react-router'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { toast } from 'sonner'
-import { ConfirmDialog } from '@/components/confirm-dialog'
+import { RemovalDialog } from '@/features/crm-admin/removal-dialog'
 import { ConfigDrawer } from '@/components/config-drawer'
 import { Header } from '@/components/layout/header'
 import { Main } from '@/components/layout/main'
@@ -14,7 +13,7 @@ import { ThemeSwitch } from '@/components/theme-switch'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { deleteAdminLocation, getAdminLocations } from '@/services/api'
+import { getAdminLocations } from '@/services/api'
 import { type AdminLocation } from '@/types/admin-core'
 import { RecordSearch } from '../record-search'
 import { RecordTable } from '../record-table'
@@ -24,7 +23,6 @@ const QUERY_KEY = ['admin-locations'] as const
 
 export function LocationsListPage() {
   const navigate = useNavigate()
-  const queryClient = useQueryClient()
   const [toDelete, setToDelete] = useState<AdminLocation | null>(null)
 
   const list = useQuery({
@@ -37,15 +35,6 @@ export function LocationsListPage() {
     item.title, item.city,
   ])
   const blocked = list.isError
-
-  const deleteMutation = useMutation({
-    mutationFn: deleteAdminLocation,
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: QUERY_KEY })
-      toast.success('Location deleted')
-      setToDelete(null)
-    },
-  })
 
   return (
     <>
@@ -150,22 +139,9 @@ export function LocationsListPage() {
         </div>
       </Main>
 
-      <ConfirmDialog
-        disabled={blocked}
-        open={!blocked && Boolean(toDelete)}
-        onOpenChange={(open) => {
-          if (!open) setToDelete(null)
-        }}
-        title='Delete Location'
-        desc={toDelete ? `Delete ${toDelete.title || toDelete.id}?` : 'Delete location?'}
-        destructive
-        confirmText='Delete'
-        isLoading={deleteMutation.isPending}
-        handleConfirm={() => {
-          if (!toDelete) return
-          deleteMutation.mutate(toDelete.id)
-        }}
-      />
+      {toDelete && !blocked && (
+        <RemovalDialog target={{ scope: 'location', id: toDelete.id }} onClose={() => setToDelete(null)} />
+      )}
     </>
   )
 }

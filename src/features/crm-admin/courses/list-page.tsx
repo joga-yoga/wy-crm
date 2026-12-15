@@ -1,8 +1,7 @@
 import { Link, useNavigate } from '@tanstack/react-router'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { Pencil, Plus, Trash2 } from 'lucide-react'
-import { toast } from 'sonner'
-import { ConfirmDialog } from '@/components/confirm-dialog'
+import { RemovalDialog } from '@/features/crm-admin/removal-dialog'
 import { ConfigDrawer } from '@/components/config-drawer'
 import { Header } from '@/components/layout/header'
 import { Main } from '@/components/layout/main'
@@ -14,7 +13,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { deleteAdminCourse, getAdminCourses } from '@/services/api'
+import { getAdminCourses } from '@/services/api'
 import { useState } from 'react'
 import { type AdminEvent } from '@/types/admin-core'
 import { RecordSearch } from '../record-search'
@@ -25,7 +24,6 @@ const QUERY_KEY = ['admin-courses'] as const
 
 export function CoursesListPage() {
   const navigate = useNavigate()
-  const queryClient = useQueryClient()
   const [toDelete, setToDelete] = useState<AdminEvent | null>(null)
 
   const list = useQuery({
@@ -38,15 +36,6 @@ export function CoursesListPage() {
     item.title, item.partner_id,
   ])
   const blocked = list.isError
-
-  const deleteMutation = useMutation({
-    mutationFn: deleteAdminCourse,
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: QUERY_KEY })
-      toast.success('Course deleted')
-      setToDelete(null)
-    },
-  })
 
   return (
     <>
@@ -155,22 +144,9 @@ export function CoursesListPage() {
         </div>
       </Main>
 
-      <ConfirmDialog
-        disabled={blocked}
-        open={!blocked && Boolean(toDelete)}
-        onOpenChange={(open) => {
-          if (!open) setToDelete(null)
-        }}
-        title='Delete Course'
-        desc={toDelete ? `Delete ${toDelete.title}?` : 'Delete course?'}
-        destructive
-        confirmText='Delete'
-        isLoading={deleteMutation.isPending}
-        handleConfirm={() => {
-          if (!toDelete) return
-          deleteMutation.mutate(toDelete.id)
-        }}
-      />
+      {toDelete && !blocked && (
+        <RemovalDialog target={{ scope: 'course', id: toDelete.id }} onClose={() => setToDelete(null)} />
+      )}
     </>
   )
 }

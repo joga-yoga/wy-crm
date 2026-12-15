@@ -39,6 +39,7 @@ import {
 } from '@/types/admin-studio'
 import { type AdminUserPayload, type AdminUser } from '@/types/admin-user'
 import { type CRMUser } from '@/types/crm-user'
+import type { RemovalPreview, RemovalTarget } from '@/types/removal'
 import { useAuthStore } from '@/stores/auth-store'
 
 const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8000'
@@ -190,10 +191,6 @@ export async function updateAdminUser(
   return data
 }
 
-export async function deleteAdminUser(id: AdminUser['id']) {
-  await apiClient.delete(`${CRM_ADMIN_USERS_ENDPOINT}/${id}`)
-}
-
 export async function getAdminPartners({
   signal,
 }: { signal?: AbortSignal } = {}) {
@@ -244,10 +241,6 @@ export async function updateAdminPartner(
   return data
 }
 
-export async function deleteAdminPartner(id: AdminPartner['id']) {
-  await apiClient.delete(`${CRM_ADMIN_PARTNERS_ENDPOINT}/${id}`)
-}
-
 export async function getAdminRetreats({
   signal,
 }: { signal?: AbortSignal } = {}) {
@@ -288,10 +281,6 @@ export async function updateAdminRetreat(
     { ...rest, partner_id: payload.partner_id ?? organizer_id }
   )
   return data
-}
-
-export async function deleteAdminRetreat(id: string) {
-  await apiClient.delete(`${CRM_ADMIN_RETREATS_ENDPOINT}/${id}`)
 }
 
 export async function getAdminWorkshops({
@@ -336,10 +325,6 @@ export async function updateAdminWorkshop(
   return data
 }
 
-export async function deleteAdminWorkshop(id: string) {
-  await apiClient.delete(`${CRM_ADMIN_WORKSHOPS_ENDPOINT}/${id}`)
-}
-
 export async function getAdminCourses({
   signal,
 }: { signal?: AbortSignal } = {}) {
@@ -382,10 +367,6 @@ export async function updateAdminCourse(
   return data
 }
 
-export async function deleteAdminCourse(id: string) {
-  await apiClient.delete(`${CRM_ADMIN_COURSES_ENDPOINT}/${id}`)
-}
-
 export async function getAdminInstructors({
   signal,
 }: { signal?: AbortSignal } = {}) {
@@ -426,27 +407,6 @@ export async function updateAdminInstructor(
     { ...rest, partner_id: payload.partner_id ?? organizer_id }
   )
   return data
-}
-
-/** Counts of what still references an instructor, returned in the 409 detail. */
-export type InstructorDeleteBlockers = Partial<
-  Record<'events' | 'occurrences' | 'schedules' | 'classes', number>
->
-
-/**
- * Delete an instructor. Rejects with 409 when the profile still teaches, unless `force`
- * is set — force detaches it from every class first, keeping the classes and bookings.
- */
-export async function deleteAdminInstructor({
-  id,
-  force = false,
-}: {
-  id: string
-  force?: boolean
-}) {
-  await apiClient.delete(`${CRM_ADMIN_INSTRUCTORS_ENDPOINT}/${id}`, {
-    params: force ? { force: true } : undefined,
-  })
 }
 
 export async function resolveAdminInstructor(payload: {
@@ -510,10 +470,6 @@ export async function updateAdminLocation(
     { ...rest, partner_id: payload.partner_id ?? organizer_id }
   )
   return data
-}
-
-export async function deleteAdminLocation(id: string) {
-  await apiClient.delete(`${CRM_ADMIN_LOCATIONS_ENDPOINT}/${id}`)
 }
 
 export async function getAdminInquiries({
@@ -591,10 +547,6 @@ export async function updateAdminStudio(
     payload
   )
   return data
-}
-
-export async function deleteAdminStudio(id: string) {
-  await apiClient.delete(`${CRM_ADMIN_STUDIOS_ENDPOINT}/${id}`)
 }
 
 export async function getAdminSportCards({
@@ -764,4 +716,64 @@ export async function updateDirectoryRemovalRequest(
     { status }
   )
   return data
+}
+
+export type RecentChange = {
+  kind: 'user' | 'partner' | 'studio' | 'workshop' | 'retreat' | 'course'
+  id: string
+  label: string | null
+  at: string
+}
+
+export async function getRecentChanges({ signal }: { signal: AbortSignal }) {
+  const { data } = await apiClient.get<RecentChange[]>('/crm/admin/recent', {
+    signal,
+  })
+  return requireList(data)
+}
+
+export async function previewRemoval(
+  target: RemovalTarget,
+  signal: AbortSignal
+) {
+  const { data } = await apiClient.post<RemovalPreview>(
+    '/crm/admin/removals/preview',
+    target,
+    { signal, timeout: 30000 }
+  )
+  if (
+    data?.target?.scope !== target.scope ||
+    data.target.id !== target.id ||
+    !data.revision ||
+    (target.scope === 'membership' &&
+      (data.target.scope !== 'membership' ||
+        data.target.studio_id !== target.studio_id)) ||
+    (target.scope === 'instructor' &&
+      data.target.scope === 'instructor' &&
+      Boolean(data.target.detach_teaching) !== Boolean(target.detach_teaching))
+  ) {
+    throw new Error('Invalid removal preview')
+  }
+  return data
+}
+
+export async function confirmRemoval({
+  target,
+  revision,
+}: Pick<RemovalPreview, 'target' | 'revision'>) {
+  const { data } = await apiClient.post<{
+    revision: string
+    cleanup_failed: number
+    media_retained: number
+  }>('/crm/admin/removals/confirm', { ...target, revision })
+  if (data?.revision !== revision) throw new Error('Unconfirmed response')
+  return data
+}
+
+export async function getClassTemplates({ signal }: { signal: AbortSignal }) {
+  const { data } = await apiClient.get<{ id: string; title: string }[]>(
+    '/crm/admin/class-templates',
+    { signal }
+  )
+  return requireList(data)
 }

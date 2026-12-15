@@ -1,9 +1,8 @@
 import { Link, useNavigate } from '@tanstack/react-router'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { toast } from 'sonner'
-import { ConfirmDialog } from '@/components/confirm-dialog'
+import { RemovalDialog } from '@/features/crm-admin/removal-dialog'
 import { ConfigDrawer } from '@/components/config-drawer'
 import { Header } from '@/components/layout/header'
 import { Main } from '@/components/layout/main'
@@ -15,7 +14,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { deleteAdminPartner, getAdminPartners } from '@/services/api'
+import { getAdminPartners } from '@/services/api'
 import { type AdminPartner } from '@/types/admin-partner'
 import { RecordSearch } from '../record-search'
 import { RecordTable } from '../record-table'
@@ -25,7 +24,6 @@ const QUERY_KEY = ['admin-partners'] as const
 
 export function PartnersListPage() {
   const navigate = useNavigate()
-  const queryClient = useQueryClient()
   const [toDelete, setToDelete] = useState<AdminPartner | null>(null)
 
   const list = useQuery({ queryKey: QUERY_KEY, queryFn: getAdminPartners })
@@ -35,15 +33,6 @@ export function PartnersListPage() {
     item.user_name, item.user_id,
   ])
   const blocked = list.isError
-
-  const deleteMutation = useMutation({
-    mutationFn: deleteAdminPartner,
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: QUERY_KEY })
-      toast.success('Partner deleted')
-      setToDelete(null)
-    },
-  })
 
   return (
     <>
@@ -157,22 +146,9 @@ export function PartnersListPage() {
         </div>
       </Main>
 
-      <ConfirmDialog
-        disabled={blocked}
-        open={!blocked && Boolean(toDelete)}
-        onOpenChange={(open) => {
-          if (!open) setToDelete(null)
-        }}
-        title='Delete Partner'
-        desc={toDelete ? `Delete ${toDelete.user_name || toDelete.id}?` : 'Delete partner?'}
-        destructive
-        confirmText='Delete'
-        isLoading={deleteMutation.isPending}
-        handleConfirm={() => {
-          if (!toDelete) return
-          deleteMutation.mutate(toDelete.id)
-        }}
-      />
+      {toDelete && !blocked && (
+        <RemovalDialog target={{ scope: 'partner', id: toDelete.id }} onClose={() => setToDelete(null)} />
+      )}
     </>
   )
 }
