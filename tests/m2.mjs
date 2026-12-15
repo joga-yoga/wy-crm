@@ -11,15 +11,35 @@ assert(root && root !== process.cwd(), 'Set M2_ROOT to an isolated build directo
 const browser = await chromium.launch()
 process.env.VITE_API_URL = '/fixture'
 const id = (n) => '10000000-0000-4000-8000-' + String(n).padStart(12, '0')
+// Different primary keys even for the first row of each related collection.
+const collections = [
+  'partners',
+  'users',
+  'instructors',
+  'courses',
+  'workshops',
+  'retreats',
+  'orders',
+  'studios',
+  'crm-users',
+  'passes',
+  'cards',
+]
+function rowId(section, n) {
+  return id(n).replace('10000000', '1000' + String(collections.indexOf(section) + 1).padStart(4, '0'))
+}
+const userId = (n) => rowId('users', n)
+const partnerId = (n) => rowId('partners', n)
 const label = (n) => (n === 85 ? 'Łódź ŻÓŁĆ' : n === 2 ? 'Very long title '.repeat(15) : 'Fixture ' + n)
-function record(n) {
+function record(n, section) {
   return {
-    id: id(n),
+    id: rowId(section, n),
     external_id: 'ext-' + n,
     slug: 'fixture-' + n,
     role: 'SUPERADMIN',
-    user_id: id(n),
-    partner_id: id(n),
+    user_id: userId(n),
+    partner_id: section === 'instructors' && n === 2 ? null : partnerId(n),
+    phone_number: '+48500' + String(n).padStart(6, '0'),
     user_name: label(n),
     title: label(n),
     name: label(n),
@@ -28,10 +48,10 @@ function record(n) {
     city_slug: 'lodz',
     is_suppressed: false,
     is_public: true,
-    email: 'test' + n + '@example.invalid',
+    email: section === 'users' && n === 85 ? 'legacy-malformed' : 'test' + n + '@example.com',
     is_verified: true,
-    is_active: true,
-    phone_verified: true,
+    is_active: n !== 86,
+    phone_verified: n !== 86,
     created_at: '2026-01-01',
     yoga_styles: [],
     categories: [],
@@ -42,8 +62,8 @@ function record(n) {
     has_page: true,
     kind: 'question',
     status: 'open',
-    passes: [{ id: id(2), name: 'Monthly', price: 20 }],
-    sport_card_acceptances: [{ id: id(3), name: 'Sport fixture' }],
+    passes: [{ id: rowId('passes', n), name: 'Monthly', price: 20 }],
+    sport_card_acceptances: [{ id: rowId('cards', n), name: 'Sport fixture' }],
     rooms: [],
     partner_links: [],
     instructor_links: [],
@@ -84,14 +104,15 @@ async function run(mode, origin) {
     if (typeof trace.status === 'string') return r.abort(trace.status)
     if (trace.status !== 200) return r.fulfill({ status: trace.status, json: { detail: 'PRIVATE_ERROR' } })
     const last = key.split('/').pop()
+    const section = key === '/crm/users' || key.startsWith('/crm/users/') ? 'crm-users' : key.split('/')[3]
     let json =
       empty === key
         ? []
-        : Array.from({ length: key === '/crm/users' ? 3 : 85 }, (_, i) => ({
-            ...record(i + 1),
-            ...changes.get(key + '/' + id(i + 1)),
+        : Array.from({ length: key === '/crm/users' ? 3 : section === 'users' ? 86 : 85 }, (_, i) => ({
+            ...record(i + 1, section),
+            ...changes.get(key + '/' + rowId(section, i + 1)),
           }))
-    if (key === '/crm/auth/me') json = { ...record(1), role }
+    if (key === '/crm/auth/me') json = { ...record(1, 'crm-users'), role }
     if (key.endsWith('/listings')) {
       const offset = Number(url.searchParams.get('offset'))
       json = json.map((row) => changes.get(key + '/' + row.external_id) ?? row)
@@ -107,10 +128,16 @@ async function run(mode, origin) {
     else if (method !== 'GET' || last.startsWith('1000') || last.startsWith('ext-')) {
       const payload = method === 'GET' ? {} : req.postDataJSON()
       if (key.includes('/partners/') && payload.name) payload.user_name = payload.name
-      json = { ...record(Number(last.split('-').pop()) || 1), ...changes.get(key), ...payload }
+      if (key.includes('/partners/') && payload.user_id) {
+        const linked = record(Number(payload.user_id.split('-').pop()), 'users')
+        payload.user_name = linked.name
+        payload.phone_number = linked.phone_number
+        payload.phone_verified = linked.phone_verified
+      }
+      json = { ...record(Number(last.split('-').pop()) || 1, section), ...changes.get(key), ...payload }
       if (method !== 'GET') changes.set(key, json)
     }
-    if (key.startsWith('/crm/admin/orders/')) json.author = { id: id(1), email: 'author@example.invalid' }
+    if (key.startsWith('/crm/admin/orders/')) json.author = { id: userId(1), email: 'author@example.com' }
     await r.fulfill({ json })
   })
   async function check(name, fn) {
@@ -164,7 +191,7 @@ async function run(mode, origin) {
     await check(section + ' cold warm empty', async () => {
       const start = Date.now()
       await go('/' + section)
-      const end = rows.nth(section === 'crm-users' ? 2 : 84).locator('a')
+      const end = rows.nth(section === 'crm-users' ? 2 : section === 'admin-users' ? 85 : 84).locator('a')
       await end.first().waitFor()
       const cold = Date.now() - start
       await p.locator('a[href="/locations"]').first().click()
@@ -237,8 +264,9 @@ async function run(mode, origin) {
       await btn('Save').click()
       await rows.first().getByText('Changed', { exact: true }).waitFor()
       assert.equal(writes.length, 1)
-      assert.equal(writes[0].key, '/crm/admin/' + section + '/' + id(1))
-      if (section !== 'partners') assert.equal(writes[0].payload.partner_id, id(1))
+      assert.equal(writes[0].key, '/crm/admin/' + section + '/' + rowId(section, 1))
+      if (section === 'instructors') assert(!('partner_id' in writes[0].payload))
+      else if (section !== 'partners') assert.equal(writes[0].payload.partner_id, partnerId(1))
       if (['retreats', 'workshops', 'courses'].includes(section))
         assert.equal(writes[0].payload.is_public, true)
       await p.reload()
@@ -319,19 +347,19 @@ async function run(mode, origin) {
       await go(admin ? '/partners/new-as-admin' : '/partners/new')
       await p.locator('[name=name]').fill('Synthetic')
       if (admin) {
-        await p.locator('[name=email]').fill('new@example.invalid')
+        await p.locator('[name=email]').fill('new@example.com')
         await p.locator('[name=password]').fill('Synthetic1234')
         await p.locator('[name=phone_number]').fill('+48123456789')
       } else {
         await p.getByText('Select app user', { exact: true }).click()
-        await p.getByRole('option').first().click()
+        await p.getByRole('option', { name: /test86@example.com/ }).click()
       }
       await btn(admin ? 'Create' : 'Save').click()
       await edit.waitFor()
       assert.equal(writes.length, 1)
       assert.equal(writes[0].method, 'POST')
       assert.equal(writes[0].key, '/crm/admin/partners' + (admin ? '/create-as-admin' : ''))
-      if (!admin) assert.equal(writes[0].payload.user_id, id(1))
+      if (!admin) assert.equal(writes[0].payload.user_id, userId(86))
     })
   }
   for (const status of [401, 403, 503, 'internetdisconnected', 'timedout']) {
@@ -410,13 +438,13 @@ async function run(mode, origin) {
       const field = p.getByRole('searchbox')
       await field.fill('NoSuchFixture')
       await p.getByText(/0 of 85/).waitFor()
-      await field.fill(section === 'locations' ? 'ŁÓDŹ' : id(85))
+      await field.fill(section === 'locations' ? 'ŁÓDŹ' : section === 'partners' ? userId(85) : partnerId(85))
       await p.getByText(section === 'locations' ? '85 of 85' : '1 of 85').waitFor()
       await field.fill('łÓDŹ żółć')
       await p.getByText(/1 of 85/).waitFor()
       assert.equal(await rows.count(), 1)
       assert.equal(reads.length, count)
-      assert((await edit.getAttribute('href')).includes(id(85)))
+      assert((await edit.getAttribute('href')).includes(rowId(section, 85)))
       await edit.click()
       await btn('Cancel').click()
       await edit.waitFor()
@@ -429,7 +457,7 @@ async function run(mode, origin) {
   await check('Inquiry author', async () => {
     await go('/orders')
     await edit.click()
-    await p.getByText('author@example.invalid', { exact: true }).first().waitFor()
+    await p.getByText('author@example.com', { exact: true }).first().waitFor()
     assert(!reads.some((r) => r.key === '/crm/admin/users'))
     await btn('Cancel').click()
     await edit.waitFor()
@@ -564,6 +592,98 @@ async function run(mode, origin) {
     await btn('Cancel').click()
     assert.equal(writes.length, 0)
   })
+  const firstPartner = '/crm/admin/partners/' + partnerId(1)
+  const firstUser = '/crm/admin/users/' + userId(1)
+  const phone = p.locator('input[name=phone_number]')
+  const accountPicker = p.getByRole('combobox').filter({ hasText: 'test1@example.com' })
+  async function openPartner() {
+    await go('/partners')
+    await edit.click()
+    await p.locator('input[value="Fixture 1"]').waitFor()
+    assert.equal(await phone.inputValue(), record(1).phone_number)
+  }
+  await check('Reassign only, reject and retry', async () => {
+    await openPartner()
+    await accountPicker.click()
+    await p.getByRole('option', { name: /test86@example.com/ }).click()
+    await p.getByRole('status').filter({ hasText: 'reassign' }).waitFor()
+    assert.equal(await phone.count(), 0)
+    assert.equal(await p.locator('input[name=name]').count(), 0)
+    fault = (key, m) => (key === firstPartner && m === 'PATCH' ? { status: 400 } : null)
+    await btn('Save').click()
+    await p
+      .getByText(/Could not confirm/)
+      .first()
+      .waitFor()
+    assert.equal(writes.length, 1)
+    fault = null
+    await btn('Save').click()
+    await edit.waitFor()
+    assert.equal(writes.length, 2)
+    for (const w of writes) {
+      assert.equal(w.key, firstPartner)
+      assert.deepEqual(w.payload, { user_id: userId(86) })
+    }
+    // A slow refresh must never briefly reopen the previous account for editing.
+    fault = (key, method) => (key === firstPartner && method === 'GET' ? { delay: 1500 } : null)
+    await edit.click()
+    await phone.waitFor()
+    await p.locator('input[name=email]:not([value=""])').waitFor()
+    assert.equal(await p.locator('input[name=email]').inputValue(), 'test86@example.com')
+    assert.equal(await p.locator('input[name=name]').inputValue(), label(86))
+    assert.equal(await phone.inputValue(), record(86).phone_number)
+    assert.equal(
+      await p.getByRole('switch', { name: 'Phone verified' }).getAttribute('aria-checked'),
+      'false'
+    )
+  })
+  await check('Partner partial save recovery', async () => {
+    await openPartner()
+    await phone.fill('+48555111222')
+    await p.locator('input[name=password]').fill('SyntheticOnly42')
+    await p.locator('input[name=name]').fill('Pending profile')
+    assert(await accountPicker.isDisabled())
+    fault = (key, m) => (key === firstPartner && m === 'PATCH' ? { status: 500 } : null)
+    await btn('Save').click()
+    await p.getByText(/Account updated, but/).waitFor()
+    assert.equal(await p.locator('input[name=password]').inputValue(), '')
+    assert.equal(await p.locator('input[name=name]').inputValue(), 'Pending profile')
+    assert.equal(await phone.inputValue(), '+48555111222')
+    fault = null
+    await btn('Save').click()
+    await edit.waitFor()
+    assert.deepEqual(
+      writes.map((w) => w.key),
+      [firstUser, firstPartner, firstPartner]
+    )
+    assert.deepEqual(writes[2].payload, { name: 'Pending profile' })
+  })
+  await check('Studio-only instructor', async () => {
+    await go('/instructors')
+    await rows.nth(1).getByText('No direct partner').waitFor()
+    await rows.nth(1).locator('a').first().click()
+    await p.getByText('No direct partner').waitFor()
+    await p.locator('input[name=name]').fill('Studio teacher')
+    await btn('Save').click()
+    await rows.nth(1).getByText('Studio teacher').waitFor()
+    assert.equal(writes.length, 1)
+    assert.equal(writes[0].key, '/crm/admin/instructors/' + rowId('instructors', 2))
+    assert(!('partner_id' in writes[0].payload))
+    await go('/instructors/new')
+    await p.locator('input[name=name]').fill('New teacher')
+    await btn('Save').click()
+    await p.getByText('Partner ID is required').waitFor()
+    assert.equal(writes.length, 1)
+  })
+  await check('Legacy account read', async () => {
+    await go('/admin-users')
+    await rows.nth(84).getByText('legacy-malformed').waitFor()
+    await rows.nth(85).getByText('test86@example.com').waitFor()
+    await rows.nth(84).locator('a').first().click()
+    await p.locator('input[value="legacy-malformed"]').waitFor()
+    await btn('Save').click()
+    assert.equal(writes.length, 0)
+  })
   await check('Partner account only', async () => {
     await go('/partners')
     await edit.click()
@@ -572,7 +692,7 @@ async function run(mode, origin) {
     await btn('Save').click()
     await edit.waitFor()
     assert.equal(writes.length, 1)
-    assert.equal(writes[0].key, '/crm/admin/users/' + id(1))
+    assert.equal(writes[0].key, '/crm/admin/users/' + userId(1))
     assert.deepEqual(writes[0].payload, { phone_verified: false })
   })
   await check('Partner control and delayed exit', async () => {
@@ -582,7 +702,7 @@ async function run(mode, origin) {
     await edit.waitFor()
     await p.locator('a[href="/partners"]').first().click()
     await edit.waitFor()
-    fault = (k) => (k.endsWith('/' + id(1)) ? { status: 500, delay: 900 } : null)
+    fault = (k) => (k.endsWith('/' + partnerId(1)) ? { status: 500, delay: 900 } : null)
     await edit.click()
     await p.waitForURL(/edit$/)
     await wait(180)
