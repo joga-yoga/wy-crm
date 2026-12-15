@@ -43,7 +43,12 @@ const queryClient = new QueryClient({
       if (query.isActive()) checkSession(error)
     },
   }),
-  mutationCache: new MutationCache({ onError: checkSession }),
+  mutationCache: new MutationCache({
+    onError: checkSession,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['admin-recent'] })
+    },
+  }),
 })
 
 function checkSession(error: unknown) {
