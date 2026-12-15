@@ -60,6 +60,7 @@ import { Route as AuthenticatedErrorsErrorRouteImport } from './routes/_authenti
 import { Route as AuthenticatedDirectoryRemovalRequestsRouteImport } from './routes/_authenticated/directory/removal-requests'
 import { Route as AuthenticatedDirectoryCitiesRouteImport } from './routes/_authenticated/directory/cities'
 import { Route as AuthenticatedDirectoryExternalIdRouteImport } from './routes/_authenticated/directory/$externalId'
+import { Route as AuthenticatedDashboardOverviewRouteImport } from './routes/_authenticated/dashboard/overview'
 import { Route as AuthenticatedCrmUsersNewRouteImport } from './routes/_authenticated/crm-users/new'
 import { Route as AuthenticatedCoursesNewRouteImport } from './routes/_authenticated/courses/new'
 import { Route as AuthenticatedAdminUsersNewRouteImport } from './routes/_authenticated/admin-users/new'
@@ -354,6 +355,12 @@ const AuthenticatedDirectoryExternalIdRoute =
     path: '/directory/$externalId',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedDashboardOverviewRoute =
+  AuthenticatedDashboardOverviewRouteImport.update({
+    id: '/dashboard/overview',
+    path: '/dashboard/overview',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedCrmUsersNewRoute =
   AuthenticatedCrmUsersNewRouteImport.update({
     id: '/crm-users/new',
@@ -443,6 +450,7 @@ export interface FileRoutesByFullPath {
   '/admin-users/new': typeof AuthenticatedAdminUsersNewRoute
   '/courses/new': typeof AuthenticatedCoursesNewRoute
   '/crm-users/new': typeof AuthenticatedCrmUsersNewRoute
+  '/dashboard/overview': typeof AuthenticatedDashboardOverviewRoute
   '/directory/$externalId': typeof AuthenticatedDirectoryExternalIdRoute
   '/directory/cities': typeof AuthenticatedDirectoryCitiesRoute
   '/directory/removal-requests': typeof AuthenticatedDirectoryRemovalRequestsRoute
@@ -504,6 +512,7 @@ export interface FileRoutesByTo {
   '/admin-users/new': typeof AuthenticatedAdminUsersNewRoute
   '/courses/new': typeof AuthenticatedCoursesNewRoute
   '/crm-users/new': typeof AuthenticatedCrmUsersNewRoute
+  '/dashboard/overview': typeof AuthenticatedDashboardOverviewRoute
   '/directory/$externalId': typeof AuthenticatedDirectoryExternalIdRoute
   '/directory/cities': typeof AuthenticatedDirectoryCitiesRoute
   '/directory/removal-requests': typeof AuthenticatedDirectoryRemovalRequestsRoute
@@ -570,6 +579,7 @@ export interface FileRoutesById {
   '/_authenticated/admin-users/new': typeof AuthenticatedAdminUsersNewRoute
   '/_authenticated/courses/new': typeof AuthenticatedCoursesNewRoute
   '/_authenticated/crm-users/new': typeof AuthenticatedCrmUsersNewRoute
+  '/_authenticated/dashboard/overview': typeof AuthenticatedDashboardOverviewRoute
   '/_authenticated/directory/$externalId': typeof AuthenticatedDirectoryExternalIdRoute
   '/_authenticated/directory/cities': typeof AuthenticatedDirectoryCitiesRoute
   '/_authenticated/directory/removal-requests': typeof AuthenticatedDirectoryRemovalRequestsRoute
@@ -634,6 +644,7 @@ export interface FileRouteTypes {
     | '/admin-users/new'
     | '/courses/new'
     | '/crm-users/new'
+    | '/dashboard/overview'
     | '/directory/$externalId'
     | '/directory/cities'
     | '/directory/removal-requests'
@@ -695,6 +706,7 @@ export interface FileRouteTypes {
     | '/admin-users/new'
     | '/courses/new'
     | '/crm-users/new'
+    | '/dashboard/overview'
     | '/directory/$externalId'
     | '/directory/cities'
     | '/directory/removal-requests'
@@ -760,6 +772,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin-users/new'
     | '/_authenticated/courses/new'
     | '/_authenticated/crm-users/new'
+    | '/_authenticated/dashboard/overview'
     | '/_authenticated/directory/$externalId'
     | '/_authenticated/directory/cities'
     | '/_authenticated/directory/removal-requests'
@@ -1180,6 +1193,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDirectoryExternalIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/dashboard/overview': {
+      id: '/_authenticated/dashboard/overview'
+      path: '/dashboard/overview'
+      fullPath: '/dashboard/overview'
+      preLoaderRoute: typeof AuthenticatedDashboardOverviewRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/crm-users/new': {
       id: '/_authenticated/crm-users/new'
       path: '/crm-users/new'
@@ -1296,6 +1316,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminUsersNewRoute: typeof AuthenticatedAdminUsersNewRoute
   AuthenticatedCoursesNewRoute: typeof AuthenticatedCoursesNewRoute
   AuthenticatedCrmUsersNewRoute: typeof AuthenticatedCrmUsersNewRoute
+  AuthenticatedDashboardOverviewRoute: typeof AuthenticatedDashboardOverviewRoute
   AuthenticatedDirectoryExternalIdRoute: typeof AuthenticatedDirectoryExternalIdRoute
   AuthenticatedDirectoryCitiesRoute: typeof AuthenticatedDirectoryCitiesRoute
   AuthenticatedDirectoryRemovalRequestsRoute: typeof AuthenticatedDirectoryRemovalRequestsRoute
@@ -1340,6 +1361,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminUsersNewRoute: AuthenticatedAdminUsersNewRoute,
   AuthenticatedCoursesNewRoute: AuthenticatedCoursesNewRoute,
   AuthenticatedCrmUsersNewRoute: AuthenticatedCrmUsersNewRoute,
+  AuthenticatedDashboardOverviewRoute: AuthenticatedDashboardOverviewRoute,
   AuthenticatedDirectoryExternalIdRoute: AuthenticatedDirectoryExternalIdRoute,
   AuthenticatedDirectoryCitiesRoute: AuthenticatedDirectoryCitiesRoute,
   AuthenticatedDirectoryRemovalRequestsRoute:
