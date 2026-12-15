@@ -1,5 +1,6 @@
 export interface AdminUser {
   id: string
+  partner_id?: string | null
   email: string
   phone_number: string | null
   phone_verified: boolean

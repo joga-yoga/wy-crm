@@ -38,7 +38,8 @@ function record(n, section) {
     slug: 'fixture-' + n,
     role: 'SUPERADMIN',
     user_id: userId(n),
-    partner_id: section === 'instructors' && n === 2 ? null : partnerId(n),
+    partner_id:
+      (section === 'instructors' && n === 2) || (section === 'users' && n > 84) ? null : partnerId(n),
     phone_number: '+48500' + String(n).padStart(6, '0'),
     user_name: label(n),
     title: label(n),
@@ -91,7 +92,7 @@ async function run(mode, origin) {
     if (!url.pathname.startsWith('/fixture/')) return method === 'GET' ? r.continue() : r.abort()
     const key = url.pathname.slice(8)
     const trace = { key, method, start: Date.now() }
-    if (method === 'GET') reads.push(trace)
+    if (method === 'GET' || key.endsWith('/removals/preview')) reads.push(trace)
     else writes.push({ ...trace, payload: req.postDataJSON() })
     if (req.headers().authorization !== 'Bearer synthetic') {
       errors.push('missing auth ' + key)
@@ -103,6 +104,40 @@ async function run(mode, origin) {
     trace.status = failure?.status ?? 200
     if (typeof trace.status === 'string') return r.abort(trace.status)
     if (trace.status !== 200) return r.fulfill({ status: trace.status, json: { detail: 'PRIVATE_ERROR' } })
+    if (key.endsWith('/removals/preview')) {
+      const target = req.postDataJSON()
+      const linked = target.scope === 'partner' || target.id === userId(1)
+      return r.fulfill({
+        json: {
+          target,
+          revision: 'a'.repeat(64),
+          label: 'Fixture review',
+          account_id: linked ? userId(1) : target.id,
+          partner_id: linked ? partnerId(1) : null,
+          notes: [],
+          owners: [],
+          blockers: target.scope === 'instructor' ? ['Active class'] : [],
+          remove: { users: 1 },
+          keep: {},
+          detach: {},
+          impact: {},
+          media_count: 0,
+        },
+      })
+    }
+    if (key.endsWith('/removals/confirm'))
+      return r.fulfill({
+        json: { revision: req.postDataJSON().revision, cleanup_failed: 0, media_retained: 0 },
+      })
+    if (key === '/crm/admin/recent') {
+      const json = ['user', 'partner', 'retreat', 'workshop', 'course', 'studio'].map((kind) => ({
+        kind,
+        id: rowId(kind + 's', 1),
+        label: 'Recent ' + kind,
+        at: '2026-01-01',
+      }))
+      return r.fulfill({ json: empty === key ? [] : json })
+    }
     const last = key.split('/').pop()
     const section = key === '/crm/users' || key.startsWith('/crm/users/') ? 'crm-users' : key.split('/')[3]
     let json =
@@ -274,29 +309,134 @@ async function run(mode, origin) {
     })
   }
   await check('Overview', async () => {
+    const active = () => p.getByRole('heading', { name: 'Recent changes' }).waitFor()
     await go('/')
-    await p.getByRole('tab', { name: 'Analytics' }).click()
-    await p.getByRole('link', { name: 'Overview' }).click()
-    const active = (name) => p.getByRole('tab', { name, selected: true }).waitFor()
-    await active('Overview')
-    await p.goBack()
-    await active('Analytics')
-    await p.goForward()
-    await active('Overview')
+    await rows.nth(5).waitFor()
+    assert.equal(await p.title(), 'WY CRM · Dashboard')
+    assert.equal(reads.filter((r) => r.key.endsWith('/recent')).length, 1)
     await p.locator('a[href="/locations"]').first().click()
     await edit.waitFor()
+    await p.goBack()
+    await active()
+    await p.goForward()
+    await edit.waitFor()
     await p.getByRole('link', { name: 'Dashboard' }).first().click()
-    await active('Overview')
+    await active()
     await p.keyboard.press('Control+k')
     await p.getByRole('option', { name: 'Dashboard' }).click()
-    await active('Overview')
+    await active()
     await go('/unknown-path')
     await p.getByText('404', { exact: true }).waitFor()
-    await go('/dashboard/overview')
-    await active('Overview')
+    for (const url of ['/dashboard/overview', '/dashboard/analytics', '/?tab=analytics']) {
+      await go(url)
+      await active()
+    }
     await p.reload()
-    await p.getByRole('tab', { name: 'Overview' }).waitFor()
+    await active()
   })
+  await check('Recent changes links', async () => {
+    await go('/')
+    for (const kind of ['user', 'partner', 'course', 'workshop', 'retreat', 'studio']) {
+      const section = kind === 'user' ? 'admin-users' : kind + 's'
+      const row = rows.filter({ hasText: 'Recent ' + kind })
+      await row.locator('a').first().click()
+      await rows.nth(2).waitFor()
+      assert.equal(path(), '/' + section)
+      await p.goBack()
+      await row.locator('a').last().click()
+      if (kind === 'studio') {
+        await p.getByRole('heading', { name: 'Edit studio' }).waitFor()
+        assert.equal(await p.getByRole('dialog').locator('input').first().inputValue(), 'Fixture 1')
+        await btn('Cancel').click()
+      } else {
+        await btn('Cancel').waitFor()
+        assert.equal(path(), '/' + section + '/' + rowId(kind + 's', 1) + '/edit')
+      }
+      await p.goBack()
+    }
+    await rows.nth(5).waitFor()
+    assert.equal(writes.length, 0)
+  })
+  await check('Recent changes retry', async () => {
+    fault = (k) => (k.endsWith('/recent') ? { status: 500 } : null)
+    await go('/')
+    await btn('Retry').waitFor()
+    fault = null
+    empty = '/crm/admin/recent'
+    await btn('Retry').click()
+    await p.getByText('No recent changes.').waitFor()
+  })
+  await check('Protected teaching assignment', async () => {
+    await go('/instructors')
+    await rows.first().locator('button').last().click()
+    await p.getByText('Removal blocked').waitFor()
+    assert(await btn('Delete instructor').isDisabled())
+    assert.equal(await btn('Review detaching from classes').count(), 0)
+    await btn('Cancel').click()
+    assert.equal(writes.length, 0)
+  })
+  await check('Late preview and filters', async () => {
+    await go('/admin-users')
+    await rows.nth(85).waitFor()
+    await p.getByRole('combobox', { name: 'Active', exact: true }).selectOption('false')
+    await p.getByRole('combobox', { name: 'Email verified', exact: true }).selectOption('true')
+    await p.getByText('test86@example.com', { exact: false }).first().waitFor()
+    assert.equal(await rows.count(), 1)
+    fault = (k) => (k.endsWith('/preview') ? { delay: 650 } : null)
+    await rows.first().locator('button').last().click()
+    await btn('Cancel').click()
+    fault = null
+    await p.getByRole('combobox', { name: 'Active', exact: true }).selectOption('true')
+    await p.getByRole('searchbox').fill('legacy')
+    await rows.first().locator('button').last().click()
+    await btn('Delete account').waitFor()
+    await wait(700)
+    assert((await p.getByRole('alertdialog').innerText()).includes(userId(85)))
+    await btn('Cancel').click()
+    assert.equal(writes.length, 0)
+  })
+  await check('Manual removal', async () => {
+    await go('/admin-users')
+    const search = p.getByRole('searchbox')
+    await rows.nth(85).waitFor()
+    await search.fill(userId(1))
+    await p.getByLabel('Has partner').selectOption('true')
+    await rows.first().locator('button').last().click()
+    await btn('Delete account and partner').waitFor()
+    await btn('Cancel').click()
+    assert.equal(writes.length, 0)
+    await p.getByLabel('Has partner').selectOption('false')
+    await search.fill('legacy-malformed')
+    await rows.first().locator('button').last().click()
+    await btn('Delete account').dblclick()
+    await p.getByRole('alertdialog').waitFor({ state: 'hidden' })
+    assert.equal(writes.length, 1)
+    assert.equal(writes[0].payload.id, userId(85))
+    assert.equal(await search.inputValue(), 'legacy-malformed')
+    assert.equal(await p.getByLabel('Has partner').inputValue(), 'false')
+    await p.reload()
+    await p.getByText('legacy-malformed', { exact: false }).first().waitFor()
+    assert.equal(await p.getByLabel('Has partner').inputValue(), 'false')
+    assert.equal(await search.inputValue(), '')
+    assert.equal(await rows.count(), 2)
+    assert(!p.url().includes('legacy'))
+  })
+  for (const status of [409, 'failed']) {
+    await check('Removal recovery ' + status, async () => {
+      await go('/partners')
+      await rows.first().locator('button').last().click()
+      assert.equal(await btn('Review full account removal').count(), 0)
+      fault = (k) => (k.endsWith('/confirm') ? { status } : null)
+      await btn('Delete partner').click()
+      if (status === 409) {
+        await p.getByText(/Review the refreshed preview/).waitFor()
+        await btn('Cancel').click()
+      } else await p.getByRole('alertdialog').waitFor({ state: 'hidden' })
+      assert.equal(writes.length, 1)
+      assert.equal(writes[0].payload.id, partnerId(1))
+      assert.equal(writes[0].payload.scope, 'partner')
+    })
+  }
   await check('Directory', async () => {
     await go('/directory?page=2&state=live&city=lodz&q=Fixture')
     await rows.first().getByText('Fixture 51').click()
@@ -337,7 +477,7 @@ async function run(mode, origin) {
     role = 'EDITOR'
     for (const section of ['partners', 'admin-users', 'crm-users', 'directory', 'studios', 'courses']) {
       await go('/' + section)
-      await p.getByRole('tab', { name: 'Overview' }).waitFor()
+      await p.getByRole('heading', { name: 'Dashboard' }).waitFor()
       assert.equal(path(), '/')
     }
     assert(reads.every((r) => r.key === '/crm/auth/me'))
@@ -466,7 +606,7 @@ async function run(mode, origin) {
   await check('Staff boundaries', async () => {
     role = 'SUPPORT'
     await go('/partners')
-    await p.getByRole('tab', { name: 'Overview' }).waitFor()
+    await p.getByRole('heading', { name: 'Dashboard' }).waitFor()
     await p.keyboard.press('Control+k')
     await p.getByRole('option', { name: 'Dashboard' }).waitFor()
     assert.equal(await p.getByRole('option', { name: 'Partners' }).count(), 0)

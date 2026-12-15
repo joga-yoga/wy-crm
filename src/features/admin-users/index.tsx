@@ -18,7 +18,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus, Trash2, UserPen } from 'lucide-react'
 import { z } from 'zod'
 import { toast } from 'sonner'
-import { ConfirmDialog } from '@/components/confirm-dialog'
+import { RemovalDialog } from '@/features/crm-admin/removal-dialog'
 import { ConfigDrawer } from '@/components/config-drawer'
 import { DataTableColumnHeader, DataTablePagination, DataTableToolbar } from '@/components/data-table'
 import { Header } from '@/components/layout/header'
@@ -58,7 +58,6 @@ import { Switch } from '@/components/ui/switch'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import {
   createAdminUser,
-  deleteAdminUser,
   getAdminUsers,
   updateAdminUser,
 } from '@/services/api'
@@ -123,15 +122,6 @@ export function AdminUsers() {
       toast.success('User updated')
       setFormOpen(false)
       setCurrentRow(null)
-    },
-  })
-
-  const deleteMutation = useMutation({
-    mutationFn: deleteAdminUser,
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: QUERY_KEY })
-      toast.success('User deleted')
-      setDeleteRow(null)
     },
   })
 
@@ -413,25 +403,9 @@ export function AdminUsers() {
         </DialogContent>
       </Dialog>
 
-      <ConfirmDialog
-        open={Boolean(deleteRow)}
-        onOpenChange={(open) => {
-          if (!open) setDeleteRow(null)
-        }}
-        title='Delete User'
-        desc={
-          deleteRow
-            ? `Delete ${deleteRow.email}? This action cannot be undone.`
-            : 'Delete this user?'
-        }
-        destructive
-        confirmText='Delete'
-        isLoading={deleteMutation.isPending}
-        handleConfirm={() => {
-          if (!deleteRow) return
-          deleteMutation.mutate(deleteRow.id)
-        }}
-      />
+      {deleteRow && (
+        <RemovalDialog target={{ scope: 'account', id: deleteRow.id }} onClose={() => setDeleteRow(null)} />
+      )}
     </>
   )
 }
