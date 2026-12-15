@@ -30,6 +30,7 @@ try {
   p.setDefaultTimeout(7500)
   const errors = []
   const confirmations = []
+  let interruptRoom = true
   const timings = { preview: [], confirm: [] }
   let preview,
     queue = Promise.resolve()
@@ -46,6 +47,10 @@ try {
     const path = url.pathname.slice(8) + url.search
     const body = method === 'POST' ? req.postDataJSON() : undefined
     assert.equal(req.headers().authorization, 'Bearer synthetic')
+    if (path.endsWith('/confirm') && body.id === ids.room && interruptRoom) {
+      interruptRoom = false
+      return r.abort('failed')
+    }
     const started = performance.now()
     const result = await (queue = queue.then(() => request({ path, body, method })))
     if (result.status !== 200) errors.push([method, path.split('/').slice(0, 4).join('/'), result.status])
@@ -92,6 +97,12 @@ try {
   await p.getByText('Removal blocked').waitFor()
   await dialog.getByRole('button', { name: 'Cancel' }).click()
   assert.equal(confirmations.length, 0)
+  await room('Free').click()
+  await dialog.getByRole('button', { name: 'Delete room', exact: true }).click()
+  await dialog.waitFor({ state: 'hidden' })
+  assert.equal(interruptRoom, false)
+  assert.equal(confirmations.length, 0)
+  // The request never arrived. Only a new explicit review can remove this same room.
   await room('Free').click()
   await confirm('room', ids.room)
   await btn('Remove membership').click()

@@ -3,7 +3,10 @@
 import json
 import sys
 from unittest.mock import Mock
+from sqlalchemy import event, select
 from sqlalchemy.orm import Session
+
+from app.db.session import Base, SessionLocal
 
 from tests.conftest import engine
 from tests.test_crm_removals import (
@@ -22,10 +25,7 @@ from tests.test_crm_removals import (
 )
 
 
-from sqlalchemy import event, select
-from app.db.session import Base
 from app.notifications.worker import Worker
-from app.db.session import SessionLocal
 from app.services.notifications import queue_access_granted
 from tests.test_notification_worker import RecordingTransport
 
@@ -76,7 +76,7 @@ def send(data):
 
 
 assert engine.url.database == "m2_isolated" and engine.url.query["host"] == "/var/run/postgresql"
-removal_media.delete_image = Mock(return_value={"result": "ok"})
+removal_media.delete_image = Mock(side_effect=TimeoutError())
 with Session(engine, expire_on_commit=False) as db:
     assert not db.query(r.User).count()
     staff = insert(
@@ -85,6 +85,7 @@ with Session(engine, expire_on_commit=False) as db:
     p = partner(db, name="Company", email="company@example.com", business_mode="studio")
     customer = make_user(db, "member@example.com")
     legacy = make_user(db, "legacy-malformed")
+    legacy.image_id = "synthetic/lost-response"
     full = partner(db, email="member2@example.com", name="Delete business")
     third_party = studio(db, full, name="Full branch")
     grant(db, p, third_party, "staff")
@@ -172,6 +173,7 @@ with Session(engine, expire_on_commit=False) as db:
                     assert db.query(m).count() == 0, m.__name__
                 assert client.get("/me", headers=previous).status_code == 401
                 assert client.get("/me", headers=auth(account_id)).status_code == 200
+                removal_media.delete_image.assert_called_once_with("synthetic/lost-response")
                 send("ok")
                 break
             assert req["path"].startswith("/crm/")
@@ -195,6 +197,9 @@ with Session(engine, expire_on_commit=False) as db:
                     assert actual[key] == expected[key], (key[0], "unexpected column change")
                 db.expire_all()
                 target = req["body"]
+                if target["id"] == str(ids["legacy"]):
+                    assert response.json()["cleanup_failed"] == 1
+                    assert "synthetic/lost-response" not in response.text
                 if target["scope"] == "class":
                     assert db.query(r.EventOccurrence).one().id == survivor.id
                     assert db.query(r.Room).one().id == main.id
