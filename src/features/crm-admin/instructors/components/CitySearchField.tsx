@@ -1,4 +1,6 @@
-import { useState, useEffect, useRef } from 'react'
+import { ReadStatus } from '@/components/read-status'
+import { useState, useEffect } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { X } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
@@ -12,35 +14,25 @@ interface CitySearchFieldProps {
 
 export function CitySearchField({ value, onChange }: CitySearchFieldProps) {
   const [query, setQuery] = useState('')
-  const [results, setResults] = useState<CityItem[]>([])
-  const [loading, setLoading] = useState(false)
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-
+  const [term, setTerm] = useState('')
   useEffect(() => {
-    if (!query.trim()) {
-      setResults([])
-      return
-    }
-    if (debounceRef.current) clearTimeout(debounceRef.current)
-    debounceRef.current = setTimeout(async () => {
-      setLoading(true)
-      try {
-        const data = await searchPlaces(query)
-        setResults(data)
-      } catch {
-        setResults([])
-      } finally {
-        setLoading(false)
-      }
-    }, 300)
+    const timer = setTimeout(() => setTerm(query.trim()), 300)
+    return () => clearTimeout(timer)
   }, [query])
+  const active = Boolean(term) && term === query.trim()
+  const cities = useQuery({
+    queryKey: ['places', term],
+    queryFn: ({ signal }) => searchPlaces(term, signal),
+    enabled: active,
+  })
+  const loading = cities.isLoading
+  const results = active && !cities.isError ? cities.data ?? [] : []
 
   const addCity = (city: CityItem) => {
     if (!value.find((c) => c.place_id === city.place_id)) {
       onChange([...value, city])
     }
     setQuery('')
-    setResults([])
   }
 
   const removeCity = (place_id: string) => {
@@ -55,6 +47,7 @@ export function CitySearchField({ value, onChange }: CitySearchFieldProps) {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
+        {active && <ReadStatus query={cities} label="cities" />}
         {(results.length > 0 || loading) && (
           <div className='absolute z-10 mt-1 w-full rounded-md border bg-background shadow-md'>
             {loading && (

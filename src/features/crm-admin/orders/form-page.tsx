@@ -1,6 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from '@tanstack/react-router'
 import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
@@ -9,7 +8,6 @@ import { ConfigDrawer } from '@/components/config-drawer'
 import { EntityReferenceField } from '@/components/entity-reference-field'
 import { EntityJsonModal } from '@/components/entity-json-modal'
 import { Header } from '@/components/layout/header'
-import { Main } from '@/components/layout/main'
 import { ProfileDropdown } from '@/components/profile-dropdown'
 import { Search } from '@/components/search'
 import { ThemeSwitch } from '@/components/theme-switch'
@@ -19,6 +17,8 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { createAdminInquiry, getAdminInquiry, updateAdminInquiry } from '@/services/api'
+import { EditorMain } from '../editor-main'
+import { useEditorNavigate } from '../use-editor-navigate'
 
 const schema = z.object({
   event_id: z.string(),
@@ -39,7 +39,7 @@ type OrderFormPageProps = {
 
 export function OrderFormPage({ mode, orderId }: OrderFormPageProps) {
   const isEdit = mode === 'edit'
-  const navigate = useNavigate()
+  const navigate = useEditorNavigate()
   const queryClient = useQueryClient()
 
   const form = useForm<Values>({
@@ -55,14 +55,16 @@ export function OrderFormPage({ mode, orderId }: OrderFormPageProps) {
     },
   })
 
-  const { data: inquiry } = useQuery({
+  const inquiryQuery = useQuery({
     queryKey: ['admin-inquiry', orderId],
-    queryFn: () => getAdminInquiry(orderId as string),
+    queryFn: ({ signal }) => getAdminInquiry(orderId as string, signal),
     enabled: isEdit && Boolean(orderId),
   })
+  const inquiry = inquiryQuery.data
 
+  const { isDirty } = form.formState
   useEffect(() => {
-    if (!isEdit || !inquiry) return
+    if (isDirty || !isEdit || !inquiry) return
     form.reset({
       event_id: inquiry.event_id || '',
       user_id: inquiry.author?.id || '',
@@ -72,7 +74,7 @@ export function OrderFormPage({ mode, orderId }: OrderFormPageProps) {
       preferred_contact: inquiry.preferred_contact || '',
       message: inquiry.message || '',
     })
-  }, [form, isEdit, inquiry])
+  }, [isDirty, form, isEdit, inquiry])
 
   const createMutation = useMutation({
     mutationFn: createAdminInquiry,
@@ -87,6 +89,7 @@ export function OrderFormPage({ mode, orderId }: OrderFormPageProps) {
     mutationFn: ({ id, payload }: { id: string; payload: Record<string, unknown> }) =>
       updateAdminInquiry(id, payload),
     onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['admin-inquiry', orderId], refetchType: 'none' })
       await queryClient.invalidateQueries({ queryKey: ['admin-inquiries'] })
       toast.success('Inquiry updated')
       navigate({ to: '/orders' })
@@ -104,7 +107,7 @@ export function OrderFormPage({ mode, orderId }: OrderFormPageProps) {
         </div>
       </Header>
 
-      <Main className='max-w-2xl'>
+      <EditorMain className='max-w-2xl' reads={isEdit ? [inquiryQuery] : []}>
         <div className='mb-4 flex items-start justify-between gap-3'>
           <h2 className='text-2xl font-bold tracking-tight'>{isEdit ? 'Edit Inquiry' : 'Create Inquiry'}</h2>
           {isEdit ? <EntityJsonModal entityName='Inquiry' data={inquiry} /> : null}
@@ -113,7 +116,7 @@ export function OrderFormPage({ mode, orderId }: OrderFormPageProps) {
         <Form {...form}>
           <form
             className='space-y-4'
-            onSubmit={form.handleSubmit(async (values) => {
+            onSubmit={form.handleSubmit((values) => {
               if (!isEdit && !values.event_id) {
                 form.setError('event_id', {
                   message: 'An event is required (instructor/studio-only inquiries are not supported by this form)',
@@ -126,7 +129,7 @@ export function OrderFormPage({ mode, orderId }: OrderFormPageProps) {
               }
 
               if (isEdit) {
-                await updateMutation.mutateAsync({
+                updateMutation.mutate({
                   id: orderId as string,
                   payload: {
                     preferred_contact: values.preferred_contact || null,
@@ -137,7 +140,7 @@ export function OrderFormPage({ mode, orderId }: OrderFormPageProps) {
                 return
               }
 
-              await createMutation.mutateAsync({
+              createMutation.mutate({
                 event_id: values.event_id || null,
                 user_id: values.user_id || null,
                 email: values.user_id ? null : values.email || null,
@@ -180,6 +183,7 @@ export function OrderFormPage({ mode, orderId }: OrderFormPageProps) {
                       onChange={field.onChange}
                       entityType='admin-user'
                       placeholder='Select user'
+                      currentLabel={inquiry?.author?.email}
                       allowEmpty
                       disabled={isEdit}
                     />
@@ -287,7 +291,7 @@ export function OrderFormPage({ mode, orderId }: OrderFormPageProps) {
             </div>
           </form>
         </Form>
-      </Main>
+      </EditorMain>
     </>
   )
 }

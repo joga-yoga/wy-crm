@@ -144,3 +144,22 @@ export const sidebarData: SidebarData = {
     },
   ],
 }
+
+export function visibleGroups(isSuperadmin: boolean) {
+  return sidebarData.navGroups
+    .map((group) => ({
+      ...group,
+      items: group.items
+        .filter((item) => !item.superadminOnly || isSuperadmin)
+        .map((item) => {
+          if (!('items' in item) || !item.items) return item
+          return {
+            ...item,
+            items: item.items.filter(
+              (subItem) => !subItem.superadminOnly || isSuperadmin
+            ),
+          }
+        }),
+    }))
+    .filter((group) => group.items.length > 0)
+}

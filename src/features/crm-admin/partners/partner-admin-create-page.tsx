@@ -1,6 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from '@tanstack/react-router'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { toast } from 'sonner'
@@ -14,6 +13,7 @@ import { Button } from '@/components/ui/button'
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { createAdminPartnerAsAdmin } from '@/services/api'
+import { useEditorNavigate } from '../use-editor-navigate'
 
 const schema = z.object({
   email: z.email('Valid email is required'),
@@ -25,7 +25,7 @@ const schema = z.object({
 type Values = z.infer<typeof schema>
 
 export function PartnerAdminCreatePage() {
-  const navigate = useNavigate()
+  const navigate = useEditorNavigate()
   const queryClient = useQueryClient()
 
   const form = useForm<Values>({
@@ -69,8 +69,8 @@ export function PartnerAdminCreatePage() {
         <Form {...form}>
           <form
             className='space-y-4'
-            onSubmit={form.handleSubmit(async (values) => {
-              await createMutation.mutateAsync({
+            onSubmit={form.handleSubmit((values) => {
+              createMutation.mutate({
                 email: values.email,
                 password: values.password,
                 phone_number: values.phone_number,

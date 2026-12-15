@@ -1,3 +1,4 @@
+import { ReadStatus } from '@/components/read-status'
 import { useMemo, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
@@ -36,6 +37,7 @@ type EntityReferenceFieldProps = {
   onChange: (value: string) => void
   entityType: EntityType
   placeholder: string
+  currentLabel?: string
   allowEmpty?: boolean
   disabled?: boolean
 }
@@ -52,36 +54,42 @@ export function EntityReferenceField({
   onChange,
   entityType,
   placeholder,
+  currentLabel,
   allowEmpty = false,
   disabled = false,
 }: EntityReferenceFieldProps) {
   const [open, setOpen] = useState(false)
 
-  const { data: crmUsers = [], isLoading: crmUsersLoading } = useQuery({
+  const crmUsersQuery = useQuery({
     queryKey: ['crm-users'],
     queryFn: getCRMUsers,
     enabled: entityType === 'crm-user',
   })
-  const { data: adminUsers = [], isLoading: adminUsersLoading } = useQuery({
+  const { data: crmUsers = [] } = crmUsersQuery
+  const adminUsersQuery = useQuery({
     queryKey: ['admin-users'],
     queryFn: getAdminUsers,
-    enabled: entityType === 'admin-user',
+    enabled: entityType === 'admin-user' && open,
   })
-  const { data: partners = [], isLoading: partnersLoading } = useQuery({
+  const { data: adminUsers = [] } = adminUsersQuery
+  const partnersQuery = useQuery({
     queryKey: ['admin-partners'],
     queryFn: getAdminPartners,
     enabled: entityType === 'partner',
   })
-  const { data: retreats = [], isLoading: retreatsLoading } = useQuery({
+  const { data: partners = [] } = partnersQuery
+  const retreatsQuery = useQuery({
     queryKey: ['admin-retreats'],
     queryFn: getAdminRetreats,
     enabled: entityType === 'event',
   })
-  const { data: workshops = [], isLoading: workshopsLoading } = useQuery({
+  const { data: retreats = [] } = retreatsQuery
+  const workshopsQuery = useQuery({
     queryKey: ['admin-workshops'],
     queryFn: getAdminWorkshops,
     enabled: entityType === 'event',
   })
+  const { data: workshops = [] } = workshopsQuery
 
   const options = useMemo<EntityOption[]>(() => {
     if (entityType === 'crm-user') {
@@ -125,13 +133,15 @@ export function EntityReferenceField({
   }, [adminUsers, crmUsers, entityType, partners, retreats, workshops])
 
   const selectedOption = options.find((option) => option.id === value)
-  const selectedLabel = selectedOption?.label ?? getFallbackLabel(value)
-  const isLoading =
-    crmUsersLoading ||
-    adminUsersLoading ||
-    partnersLoading ||
-    retreatsLoading ||
-    workshopsLoading
+  const selectedLabel = selectedOption?.label ?? currentLabel ?? getFallbackLabel(value)
+  const lookups = {
+    'admin-user': [adminUsersQuery],
+    'crm-user': [crmUsersQuery],
+    partner: [partnersQuery],
+    event: [retreatsQuery, workshopsQuery],
+  }[entityType]
+  const isLoading = lookups.some((query) => query.isLoading)
+  const failed = lookups.some((query) => query.isError)
 
   return (
     <div className='flex gap-2'>
@@ -152,42 +162,47 @@ export function EntityReferenceField({
           </Button>
         </PopoverTrigger>
         <PopoverContent className='w-[--radix-popover-trigger-width] p-0' align='start'>
-          <Command>
-            <CommandInput placeholder={placeholder} />
-            <CommandList>
-              <CommandEmpty>{isLoading ? 'Loading...' : 'No results found.'}</CommandEmpty>
-              <CommandGroup>
-                {allowEmpty ? (
-                  <CommandItem
-                    value={emptyValue}
-                    onSelect={() => {
-                      onChange('')
-                      setOpen(false)
-                    }}
-                  >
-                    <Check className={cn('size-4', !value ? 'opacity-100' : 'opacity-0')} />
-                    Unassigned
-                  </CommandItem>
-                ) : null}
-                {options.map((option) => (
-                  <CommandItem
-                    key={option.id}
-                    value={`${option.label} ${option.description ?? ''} ${option.id}`}
-                    onSelect={() => {
-                      onChange(option.id)
-                      setOpen(false)
-                    }}
-                  >
-                    <Check className={cn('size-4', value === option.id ? 'opacity-100' : 'opacity-0')} />
-                    <span className='min-w-0 flex-1 truncate'>{option.label}</span>
-                    {option.description ? (
-                      <span className='text-muted-foreground truncate text-xs'>{option.description}</span>
-                    ) : null}
-                  </CommandItem>
-                ))}
-              </CommandGroup>
-            </CommandList>
-          </Command>
+          {lookups.map((query, index) => (
+            <ReadStatus key={index} label={placeholder} query={query} />
+          ))}
+          {!failed && (
+            <Command>
+              <CommandInput placeholder={placeholder} />
+              <CommandList>
+                <CommandEmpty>{isLoading ? 'Loading...' : 'No results found.'}</CommandEmpty>
+                <CommandGroup>
+                  {allowEmpty ? (
+                    <CommandItem
+                      value={emptyValue}
+                      onSelect={() => {
+                        onChange('')
+                        setOpen(false)
+                      }}
+                    >
+                      <Check className={cn('size-4', !value ? 'opacity-100' : 'opacity-0')} />
+                      Unassigned
+                    </CommandItem>
+                  ) : null}
+                  {options.map((option) => (
+                    <CommandItem
+                      key={option.id}
+                      value={`${option.label} ${option.description ?? ''} ${option.id}`}
+                      onSelect={() => {
+                        onChange(option.id)
+                        setOpen(false)
+                      }}
+                    >
+                      <Check className={cn('size-4', value === option.id ? 'opacity-100' : 'opacity-0')} />
+                      <span className='min-w-0 flex-1 truncate'>{option.label}</span>
+                      {option.description ? (
+                        <span className='text-muted-foreground truncate text-xs'>{option.description}</span>
+                      ) : null}
+                    </CommandItem>
+                  ))}
+                </CommandGroup>
+              </CommandList>
+            </Command>
+          )}
         </PopoverContent>
       </Popover>
       <EntityLinkButton entityType={entityType} option={selectedOption} value={value} />

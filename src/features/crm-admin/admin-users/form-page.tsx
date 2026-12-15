@@ -1,6 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from '@tanstack/react-router'
 import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
@@ -8,7 +7,6 @@ import { toast } from 'sonner'
 import { ConfigDrawer } from '@/components/config-drawer'
 import { EntityJsonModal } from '@/components/entity-json-modal'
 import { Header } from '@/components/layout/header'
-import { Main } from '@/components/layout/main'
 import { ManagedByCrmUserField } from '@/components/managed-by-crm-user-field'
 import { ProfileDropdown } from '@/components/profile-dropdown'
 import { Search } from '@/components/search'
@@ -18,6 +16,8 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { createAdminUser, getAdminUser, updateAdminUser } from '@/services/api'
+import { EditorMain } from '../editor-main'
+import { useEditorNavigate } from '../use-editor-navigate'
 
 const schema = z.object({
   email: z.email({ error: 'Invalid email' }),
@@ -38,7 +38,7 @@ type AdminUserFormPageProps = {
 
 export function AdminUserFormPage({ mode, userId }: AdminUserFormPageProps) {
   const isEdit = mode === 'edit'
-  const navigate = useNavigate()
+  const navigate = useEditorNavigate()
   const queryClient = useQueryClient()
 
   const form = useForm<Values>({
@@ -54,13 +54,15 @@ export function AdminUserFormPage({ mode, userId }: AdminUserFormPageProps) {
     },
   })
 
-  const { data: adminUser } = useQuery({
+  const adminUserQuery = useQuery({
     queryKey: ['admin-user', userId],
-    queryFn: () => getAdminUser(userId as string),
+    queryFn: ({ signal }) => getAdminUser(userId as string, signal),
     enabled: isEdit && Boolean(userId),
   })
+  const adminUser = adminUserQuery.data
+  const { isDirty } = form.formState
   useEffect(() => {
-    if (!isEdit || !adminUser) return
+    if (isDirty || !isEdit || !adminUser) return
     form.reset({
       email: adminUser.email,
       password: '',
@@ -70,7 +72,7 @@ export function AdminUserFormPage({ mode, userId }: AdminUserFormPageProps) {
       is_verified: adminUser.is_verified,
       managed_by_crm_user_id: adminUser.managed_by_crm_user_id || '',
     })
-  }, [adminUser, form, isEdit])
+  }, [isDirty, adminUser, form, isEdit])
 
   const createMutation = useMutation({
     mutationFn: createAdminUser,
@@ -85,6 +87,7 @@ export function AdminUserFormPage({ mode, userId }: AdminUserFormPageProps) {
     mutationFn: ({ id, payload }: { id: string; payload: Record<string, unknown> }) =>
       updateAdminUser(id, payload),
     onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['admin-user', userId], refetchType: 'none' })
       await queryClient.invalidateQueries({ queryKey: ['admin-users'] })
       toast.success('User updated')
       navigate({ to: '/admin-users' })
@@ -102,7 +105,7 @@ export function AdminUserFormPage({ mode, userId }: AdminUserFormPageProps) {
         </div>
       </Header>
 
-      <Main className='max-w-2xl'>
+      <EditorMain className='max-w-2xl' reads={isEdit ? [adminUserQuery] : []}>
         <div className='mb-4 flex items-start justify-between gap-3'>
           <h2 className='text-2xl font-bold tracking-tight'>{isEdit ? 'Edit User' : 'Create User'}</h2>
           {isEdit ? <EntityJsonModal entityName='User' data={adminUser} /> : null}
@@ -111,9 +114,9 @@ export function AdminUserFormPage({ mode, userId }: AdminUserFormPageProps) {
         <Form {...form}>
           <form
             className='space-y-4'
-            onSubmit={form.handleSubmit(async (values) => {
+            onSubmit={form.handleSubmit((values) => {
               if (isEdit) {
-                await updateMutation.mutateAsync({
+                updateMutation.mutate({
                   id: userId as string,
                   payload: {
                     email: values.email,
@@ -133,7 +136,7 @@ export function AdminUserFormPage({ mode, userId }: AdminUserFormPageProps) {
                 return
               }
 
-              await createMutation.mutateAsync(values)
+              createMutation.mutate(values)
             })}
           >
             <FormField
@@ -241,7 +244,7 @@ export function AdminUserFormPage({ mode, userId }: AdminUserFormPageProps) {
             </div>
           </form>
         </Form>
-      </Main>
+      </EditorMain>
     </>
   )
 }

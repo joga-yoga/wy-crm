@@ -1,6 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from '@tanstack/react-router'
 import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
@@ -8,7 +7,6 @@ import { toast } from 'sonner'
 import { ConfigDrawer } from '@/components/config-drawer'
 import { EntityJsonModal } from '@/components/entity-json-modal'
 import { Header } from '@/components/layout/header'
-import { Main } from '@/components/layout/main'
 import { ProfileDropdown } from '@/components/profile-dropdown'
 import { Search } from '@/components/search'
 import { ThemeSwitch } from '@/components/theme-switch'
@@ -19,6 +17,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch'
 import { createCRMUser, getCRMUser, updateCRMUser } from '@/services/api'
 import { UserRole } from '@/types/crm-user'
+import { EditorMain } from '../editor-main'
+import { useEditorNavigate } from '../use-editor-navigate'
 
 const schema = z.object({
   full_name: z.string().trim().min(1, 'Full name is required'),
@@ -36,7 +36,7 @@ type CRMUserFormPageProps = {
 
 export function CRMUserFormPage({ mode, userId }: CRMUserFormPageProps) {
   const isEdit = mode === 'edit'
-  const navigate = useNavigate()
+  const navigate = useEditorNavigate()
   const queryClient = useQueryClient()
 
   const form = useForm<Values>({
@@ -49,21 +49,23 @@ export function CRMUserFormPage({ mode, userId }: CRMUserFormPageProps) {
     },
   })
 
-  const { data: crmUser } = useQuery({
+  const crmUserQuery = useQuery({
     queryKey: ['crm-user', userId],
-    queryFn: () => getCRMUser(userId as string),
+    queryFn: ({ signal }) => getCRMUser(userId as string, signal),
     enabled: isEdit && Boolean(userId),
   })
+  const crmUser = crmUserQuery.data
 
+  const { isDirty } = form.formState
   useEffect(() => {
-    if (!isEdit || !crmUser) return
+    if (isDirty || !isEdit || !crmUser) return
     form.reset({
       full_name: crmUser.full_name,
       email: crmUser.email,
       role: crmUser.role,
       is_active: crmUser.is_active,
     })
-  }, [crmUser, form, isEdit])
+  }, [isDirty, crmUser, form, isEdit])
 
   const createMutation = useMutation({
     mutationFn: createCRMUser,
@@ -78,6 +80,7 @@ export function CRMUserFormPage({ mode, userId }: CRMUserFormPageProps) {
     mutationFn: ({ id, payload }: { id: string; payload: { role: UserRole; is_active: boolean } }) =>
       updateCRMUser(id, payload),
     onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['crm-user', userId], refetchType: 'none' })
       await queryClient.invalidateQueries({ queryKey: ['crm-users'] })
       toast.success('CRM user updated')
       navigate({ to: '/crm-users' })
@@ -95,7 +98,7 @@ export function CRMUserFormPage({ mode, userId }: CRMUserFormPageProps) {
         </div>
       </Header>
 
-      <Main className='max-w-2xl'>
+      <EditorMain className='max-w-2xl' reads={isEdit ? [crmUserQuery] : []}>
         <div className='mb-4 flex items-start justify-between gap-3'>
           <h2 className='text-2xl font-bold tracking-tight'>{isEdit ? 'Edit CRM User' : 'Create CRM User'}</h2>
           {isEdit ? <EntityJsonModal entityName='CRM User' data={crmUser} /> : null}
@@ -104,16 +107,16 @@ export function CRMUserFormPage({ mode, userId }: CRMUserFormPageProps) {
         <Form {...form}>
           <form
             className='space-y-4'
-            onSubmit={form.handleSubmit(async (values) => {
+            onSubmit={form.handleSubmit((values) => {
               if (isEdit) {
-                await updateMutation.mutateAsync({
+                updateMutation.mutate({
                   id: userId as string,
                   payload: { role: values.role, is_active: values.is_active },
                 })
                 return
               }
 
-              await createMutation.mutateAsync(values)
+              createMutation.mutate(values)
             })}
           >
             <FormField
@@ -195,7 +198,7 @@ export function CRMUserFormPage({ mode, userId }: CRMUserFormPageProps) {
             </div>
           </form>
         </Form>
-      </Main>
+      </EditorMain>
     </>
   )
 }
