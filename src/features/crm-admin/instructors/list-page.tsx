@@ -162,7 +162,7 @@ export function InstructorsListPage() {
                     <TableCell>{item.name}</TableCell>
                     <TableCell className='text-xs text-muted-foreground'>{item.email || '—'}</TableCell>
                     <TableCell><ClaimStatusBadge status={item.claim_status} /></TableCell>
-                    <TableCell>{item.partner_id}</TableCell>
+                    <TableCell>{item.partner_id ?? 'No direct partner'}</TableCell>
                     <TableCell className='text-sm'>
                       {item.description && item.description.length > 120 ? (
                         <details>

@@ -70,6 +70,9 @@ const schema = z.object({
   yoga_styles: z.array(z.any()).optional(),
 })
 
+// The PATCH contract edits profile fields only. Ownership is read-only.
+const editSchema = schema.extend({ partner_id: z.string() })
+
 type Values = z.infer<typeof schema>
 
 type InstructorFormPageProps = {
@@ -86,7 +89,7 @@ export function InstructorFormPage({ mode, instructorId }: InstructorFormPagePro
   const [showAttachEmail, setShowAttachEmail] = useState(false)
 
   const form = useForm<Values>({
-    resolver: zodResolver(schema),
+    resolver: zodResolver(isEdit ? editSchema : schema),
     defaultValues: {
       partner_id: '',
       name: '',
@@ -285,7 +288,6 @@ export function InstructorFormPage({ mode, instructorId }: InstructorFormPagePro
               }
 
               const payload = {
-                partner_id: values.partner_id,
                 name: values.name,
                 email: emailVal,
                 slug: values.slug?.trim() || null,
@@ -303,7 +305,7 @@ export function InstructorFormPage({ mode, instructorId }: InstructorFormPagePro
                 updateMutation.mutate({ id: instructorId as string, payload })
                 return
               }
-              createMutation.mutate(payload)
+              createMutation.mutate({ ...payload, partner_id: values.partner_id })
             })}
           >
             <FormField
@@ -313,12 +315,17 @@ export function InstructorFormPage({ mode, instructorId }: InstructorFormPagePro
                 <FormItem>
                   <FormLabel>Partner</FormLabel>
                   <FormControl>
-                    <EntityReferenceField
-                      value={field.value}
-                      onChange={field.onChange}
-                      entityType='partner'
-                      placeholder='Select partner'
-                    />
+                    {isEdit && !field.value ? (
+                      <p className='text-muted-foreground text-sm'>No direct partner</p>
+                    ) : (
+                      <EntityReferenceField
+                        value={field.value}
+                        onChange={field.onChange}
+                        entityType='partner'
+                        placeholder='Select partner'
+                        disabled={isEdit}
+                      />
+                    )}
                   </FormControl>
                   <FormMessage />
                 </FormItem>
