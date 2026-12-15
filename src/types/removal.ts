@@ -4,6 +4,7 @@ export type RemovalTarget =
         | 'account'
         | 'partner'
         | 'studio'
+        | 'instructor'
         | 'room'
         | 'location'
         | 'retreat'
@@ -12,7 +13,6 @@ export type RemovalTarget =
         | 'class'
       id: string
     }
-  | { scope: 'instructor'; id: string; detach_teaching?: boolean }
   | { scope: 'membership'; id: string; studio_id: string }
 
 export interface RemovalPreview {
@@ -28,6 +28,5 @@ export interface RemovalPreview {
   impact: Record<string, number>
   notes: string[]
   blockers: string[]
-  can_detach_teaching: boolean
   media_count: number
 }

@@ -1,11 +1,9 @@
 import { useRef, useState } from 'react'
 import { isAxiosError } from 'axios'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link } from '@tanstack/react-router'
 import { confirmRemoval, previewRemoval } from '@/services/api'
 import type { RemovalTarget } from '@/types/removal'
 import { toast } from 'sonner'
-import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { ReadStatus } from '@/components/read-status'
 
@@ -31,8 +29,7 @@ export function RemovalDialog(props: Props) {
   return <Review key={JSON.stringify(props.target)} {...props} />
 }
 
-function Review({ target: initial, onClose }: Props) {
-  const [target, setTarget] = useState(initial)
+function Review({ target, onClose }: Props) {
   const [message, setMessage] = useState('')
   const pending = useRef(false)
   const client = useQueryClient()
@@ -64,11 +61,6 @@ function Review({ target: initial, onClose }: Props) {
         )
       else if (receipt.media_retained) toast.success('Deleted. Files still in use were kept.')
       else toast.success(target.scope === 'membership' ? 'Membership removed' : 'Deleted')
-      if (receipt.catalogue_refresh_failed)
-        toast.warning(
-          'Deletion committed. Public pages may still show old data. Contact support and do not retry.',
-          { duration: 12000 }
-        )
       await refresh()
       onClose()
     },
@@ -91,10 +83,7 @@ function Review({ target: initial, onClose }: Props) {
       pending.current = false
     },
   })
-  const accountId = data?.account_id
-  const linkChanged =
-    initial.scope === 'partner' && target.scope === 'account' && data?.partner_id !== initial.id
-  const disabled = !data || !!data.blockers.length || linkChanged || query.isFetching || query.isError
+  const disabled = !data || !!data.blockers.length || query.isFetching || query.isError
   const action =
     target.scope === 'account' && data?.partner_id
       ? 'Delete account and partner'
@@ -102,9 +91,7 @@ function Review({ target: initial, onClose }: Props) {
         ? 'Remove membership'
         : target.scope === 'class'
           ? 'Delete entire series'
-          : target.scope === 'instructor' && target.detach_teaching
-            ? 'Detach and delete instructor'
-            : 'Delete ' + target.scope
+          : 'Delete ' + target.scope
   return (
     <ConfirmDialog
       open
@@ -115,7 +102,7 @@ function Review({ target: initial, onClose }: Props) {
       desc={
         target.scope === 'membership'
           ? 'Only this membership will be removed. This cannot be undone.'
-          : 'Review the affected records before confirming. This cannot be undone.'
+          : 'Only delete spam or test data. This cannot be undone.'
       }
       className='max-h-[90dvh] overflow-y-auto sm:max-w-xl'
       destructive
@@ -144,53 +131,24 @@ function Review({ target: initial, onClose }: Props) {
             {data.partner_id && <p>Partner · {data.partner_id}</p>}
             {data.account_id && <p>App User · {data.account_id}</p>}
           </div>
-          {data.notes.map((note) => (
-            <p key={note}>{note}</p>
-          ))}
-          {linkChanged && (
-            <p role='alert'>
-              This account is no longer linked to the selected partner. Close and reopen the record.
-            </p>
-          )}
-          {data.blockers.length > 0 && (
+          {data.blockers.length > 0 ? (
             <div role='alert' className='space-y-1 text-destructive'>
               <strong>Removal blocked</strong>
               {data.blockers.map((reason) => (
                 <p key={reason}>{reason}</p>
               ))}
             </div>
-          )}
-          <Counts heading='Review carefully' items={data.impact} />
-          <Counts heading='Delete' items={data.remove} />
-          <Counts heading='Remove links or adjust access' items={data.detach} />
-          <Counts heading='Keep' items={data.keep} />
-          {!!data.media_count && <p>Files to remove after commit if still unused · {data.media_count}</p>}
-          {initial.scope === 'partner' && accountId && (
-            <Button
-              variant='outline'
-              type='button'
-              disabled={mutation.isPending}
-              onClick={() =>
-                setTarget(target.scope === 'account' ? initial : { scope: 'account', id: accountId })
-              }
-            >
-              {target.scope === 'account' ? 'Keep app account' : 'Review full account removal'}
-            </Button>
-          )}
-          {target.scope === 'account' && data.partner_id && initial.scope === 'account' && (
-            <Link className='block underline' to='/partners'>
-              Open Partners to remove only the business profile
-            </Link>
-          )}
-          {target.scope === 'instructor' && (target.detach_teaching || data.can_detach_teaching) && (
-            <Button
-              variant='outline'
-              type='button'
-              disabled={mutation.isPending}
-              onClick={() => setTarget({ ...target, detach_teaching: !target.detach_teaching })}
-            >
-              {target.detach_teaching ? 'Keep teaching assignments' : 'Review detaching from classes'}
-            </Button>
+          ) : (
+            <>
+              {data.notes.map((note) => (
+                <p key={note}>{note}</p>
+              ))}
+              <Counts heading='Review carefully' items={data.impact} />
+              <Counts heading='Delete' items={data.remove} />
+              <Counts heading='Remove links or adjust access' items={data.detach} />
+              <Counts heading='Keep' items={data.keep} />
+              {!!data.media_count && <p>Files to remove if still unused · {data.media_count}</p>}
+            </>
           )}
         </div>
       )}

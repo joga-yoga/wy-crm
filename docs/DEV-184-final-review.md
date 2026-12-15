@@ -2,6 +2,28 @@
 
 15 December 2026 · Local release candidate · Previous record preserved in [DEV-184.md](DEV-184.md).
 
+## Updated scope for manual cleanup
+
+The review below records an earlier build. For the current local candidate, release only the matching CRM and API changes. Exclude the experimental public frontend branch. The API no longer requests catalogue-wide cache invalidation. The public site reads individual sitemap slugs on each request. Warm pages may still serve previous content until normal refresh.
+
+Use App Users to select one confirmed spam or test account by email or UUID. Filtering by “Has partner → No” is useful for empty registrations. Verification status alone never selects a target. Partners keeps the underlying login. Only App Users can request full account removal in the UI.
+
+An archived offer or studio, payment provider configuration on the affected studio, customer booking (including cancelled), trial history, issued pass, order, payment review, customer note or inquiry blocks cleanup. No forced teaching detachment. Exclusive files may be deleted after commit. Shared references, including those from archived offers, protect a file. A database backup does not restore a Cloudinary file.
+
+Production metadata was read without application rows. Revision `dblog001` has `passes.is_purchasable` and requires `payment_review_items.order_id`. It has no `payment_review_items.booking_id`. Keep that schema unchanged. Do not copy the old local database schema into production.
+
+Final focused local run on disposable PostgreSQL 15 at `dblog001` passed 46 backend cases, 10 browser checks across both CRM builds and 13 integrated confirmations. The only observed column difference from production in the fresh test schema was the default for `instructors.is_published`. Production defaults to false. No schema change is needed for removal.
+
+With unmodified public website `41e6f86`, warm the XML before cleanup, then read it again. The local run dropped the removed workshop, course, retreat, instructor and studio paths and kept the sampled neighbors. Warm direct URLs for all four offer kinds and the instructor still rendered cached details immediately after removal. The managed studio returned 404. No cache purge or live storage calls were made in this run.
+
+For a quick read-only sitemap check, pass the local website port and expected paths. Use a plus for a surviving link and a minus for a removed one. Substitute the fixture slugs in use.
+
+```bash
+M2_WEB_PORT=49122 node tests/m2-sitemap.mjs +/wyjazdy/riverretreat -/wyjazdy/amberretreat
+```
+
+## Historical review before simplification
+
 ## Decision and scope
 
 **NOT READY FOR RELEASE.** The reproduced data-loss, obsolete notification and warm-cache defects passed their local retests. The release gate that remains open is public visibility after an unsuccessful or incomplete cache refresh. The local site accepted all nine authenticated refreshes, but a failed callback leaves a committed deletion and potentially stale public data. There is no durable invalidation queue. Hosting topology, delivery to the intended site, invalidation across replicas and a safe operational recovery path on that hosting setup are unverified. A release must also reconcile the payment-review schema variant with the intended target. This review does not certify production, backups, or provider behavior.

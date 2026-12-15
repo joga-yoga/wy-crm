@@ -29,8 +29,9 @@ from tests.conftest import engine
 
 assert engine.url.database=="m2_isolated" and engine.url.query["host"]=="/var/run/postgresql"
 if not os.environ["M2_SCHEMA"]:
-    from alembic import command,config
-    command.upgrade(config.Config("alembic.ini"),"head")
+    # Alembic configures logging globally. Keep application logs available to pytest.
+    import subprocess
+    subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], check=True)
 with engine.connect() as conn:
     assert conn.exec_driver_sql("select current_database()").scalar()=="m2_isolated"
     assert conn.exec_driver_sql("select count(*) from users").scalar()==0

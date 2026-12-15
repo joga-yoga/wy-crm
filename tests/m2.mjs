@@ -116,8 +116,7 @@ async function run(mode, origin) {
           partner_id: linked ? partnerId(1) : null,
           notes: [],
           owners: [],
-          blockers: target.scope === 'instructor' && !target.detach_teaching ? ['Active class'] : [],
-          can_detach_teaching: target.scope === 'instructor',
+          blockers: target.scope === 'instructor' ? ['Active class'] : [],
           remove: { users: 1 },
           keep: {},
           detach: {},
@@ -367,17 +366,14 @@ async function run(mode, origin) {
     await btn('Retry').click()
     await p.getByText('No recent changes.').waitFor()
   })
-  await check('Explicit teaching detach', async () => {
+  await check('Protected teaching assignment', async () => {
     await go('/instructors')
     await rows.first().locator('button').last().click()
     await p.getByText('Removal blocked').waitFor()
     assert(await btn('Delete instructor').isDisabled())
-    await btn('Review detaching from classes').click()
-    await btn('Detach and delete instructor').click()
-    await p.getByRole('alertdialog').waitFor({ state: 'hidden' })
-    assert.equal(writes.length, 1)
-    assert.equal(writes[0].payload.detach_teaching, true)
-    assert.equal(writes[0].payload.id, rowId('instructors', 1))
+    assert.equal(await btn('Review detaching from classes').count(), 0)
+    await btn('Cancel').click()
+    assert.equal(writes.length, 0)
   })
   await check('Late preview and filters', async () => {
     await go('/admin-users')
@@ -429,16 +425,16 @@ async function run(mode, origin) {
     await check('Removal recovery ' + status, async () => {
       await go('/partners')
       await rows.first().locator('button').last().click()
-      await btn('Review full account removal').click()
+      assert.equal(await btn('Review full account removal').count(), 0)
       fault = (k) => (k.endsWith('/confirm') ? { status } : null)
-      await btn('Delete account and partner').click()
+      await btn('Delete partner').click()
       if (status === 409) {
         await p.getByText(/Review the refreshed preview/).waitFor()
         await btn('Cancel').click()
       } else await p.getByRole('alertdialog').waitFor({ state: 'hidden' })
       assert.equal(writes.length, 1)
-      assert.equal(writes[0].payload.id, userId(1))
-      assert.equal(writes[0].payload.scope, 'account')
+      assert.equal(writes[0].payload.id, partnerId(1))
+      assert.equal(writes[0].payload.scope, 'partner')
     })
   }
   await check('Directory', async () => {
