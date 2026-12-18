@@ -94,15 +94,15 @@ export function LocationsListPage() {
                   <TableRow
                     key={item.id}
                     className='cursor-pointer'
-                    onClick={() => navigate({ to: '/locations/$locationId/edit', params: { locationId: item.id } })}
+                    onClick={() => item.partner_id && navigate({ to: '/locations/$locationId/edit', params: { locationId: item.id } })}
                   >
                     <TableCell>{item.title || '-'}</TableCell>
-                    <TableCell>{item.partner_id}</TableCell>
+                    <TableCell>{item.partner_id ?? 'Edit in Studio Directory'}</TableCell>
                     <TableCell>{item.city || '-'}</TableCell>
                     <TableCell>{item.country || '-'}</TableCell>
                     <TableCell onClick={(event) => event.stopPropagation()}>
                       <div className='flex items-center gap-2' onClick={(event) => event.stopPropagation()}>
-                        <Button size='icon' variant='outline' asChild>
+                        {item.partner_id && <Button size='icon' variant='outline' asChild>
                           <Link
                             to='/locations/$locationId/edit'
                             aria-label={`Edit ${item.title || item.id}`}
@@ -111,7 +111,7 @@ export function LocationsListPage() {
                           >
                             <Pencil size={16} />
                           </Link>
-                        </Button>
+                        </Button>}
                         <Button
                           size='icon'
                           aria-label={`Delete ${item.title || item.id}`}

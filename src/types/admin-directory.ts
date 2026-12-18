@@ -72,6 +72,7 @@ export interface DirectoryListing {
   last_seen_at: string | null
   state: DirectoryListingState
   has_page: boolean
+  offer_eligible: boolean
   city_published: boolean
   claimed_studio: DirectoryClaimedStudio | null
   pending_removal_requests: number
