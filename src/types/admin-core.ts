@@ -1,6 +1,6 @@
 export interface AdminEvent {
   id: string
-  partner_id: string
+  partner_id: string | null
   organizer_id?: string
   location_id: string | null
   details_type: 'retreat' | 'workshop' | 'class' | 'course' | null
@@ -113,7 +113,7 @@ export interface AdminInstructorResolveResponse {
 
 export interface AdminLocation {
   id: string
-  partner_id: string
+  partner_id: string | null
   organizer_id?: string
   title: string | null
   address_line1: string | null

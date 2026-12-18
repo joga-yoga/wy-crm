@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Link, useLocation, useRouter } from '@tanstack/react-router'
 import { getDirectoryCities, getDirectoryListings } from '@/services/api'
@@ -33,6 +33,8 @@ import {
   DIRECTORY_LISTINGS_KEY,
   PUBLIC_SITE_URL,
 } from './lib'
+import { CitySearch } from './offers/city-search'
+import { OfferRow } from './offers/offer-row'
 
 declare module '@tanstack/react-router' {
   interface HistoryState {
@@ -203,6 +205,7 @@ export function DirectoryListingsPage({ search, onSearchChange }: Props) {
         </Select>
       </div>
 
+      <CitySearch city={search.city} />
       <ReadStatus query={citiesQuery} label='cities' />
       <ReadStatus query={listings} label='listings' />
       <div
@@ -231,77 +234,77 @@ export function DirectoryListingsPage({ search, onSearchChange }: Props) {
               ))
             ) : items.length ? (
               items.map((listing) => (
-                <TableRow
-                  key={listing.external_id}
-                  className={isFetching ? 'opacity-60' : undefined}
-                >
-                  <TableCell className='max-w-[320px]'>
-                    <Link
-                      {...editorLink(listing.external_id)}
-                      ref={
-                        selected === listing.external_id ? target : undefined
-                      }
-                      className='font-medium hover:underline focus-visible:underline'
-                    >
-                      {listing.name}
-                    </Link>
-                    <p className='truncate text-xs text-muted-foreground'>
-                      {[listing.address, listing.city]
-                        .filter(Boolean)
-                        .join(' · ') || '—'}
-                    </p>
-                  </TableCell>
-                  <TableCell>
-                    <StateBadge state={listing.state} />
-                    {listing.state === 'live' && !listing.city_published ? (
-                      <p className='mt-1 text-xs text-muted-foreground'>
-                        City has no page
+                <Fragment key={listing.external_id}>
+                  <TableRow className={isFetching ? 'opacity-60' : undefined}>
+                    <TableCell className='max-w-[320px]'>
+                      <Link
+                        {...editorLink(listing.external_id)}
+                        ref={
+                          selected === listing.external_id ? target : undefined
+                        }
+                        className='font-medium hover:underline focus-visible:underline'
+                      >
+                        {listing.name}
+                      </Link>
+                      <p className='truncate text-xs text-muted-foreground'>
+                        {[listing.address, listing.city]
+                          .filter(Boolean)
+                          .join(' · ') || '—'}
                       </p>
-                    ) : null}
-                  </TableCell>
-                  <TableCell className='hidden max-w-[240px] text-xs text-muted-foreground md:table-cell'>
-                    {listing.categories.length
-                      ? listing.categories.map((c) => c.name).join(', ')
-                      : '—'}
-                  </TableCell>
-                  <TableCell className='hidden sm:table-cell'>
-                    <div className='flex flex-wrap gap-1'>
-                      {listing.edited_fields.length ? (
-                        <Badge variant='secondary'>Edited</Badge>
+                    </TableCell>
+                    <TableCell>
+                      <StateBadge state={listing.state} />
+                      {listing.state === 'live' && !listing.city_published ? (
+                        <p className='mt-1 text-xs text-muted-foreground'>
+                          City has no page
+                        </p>
                       ) : null}
-                      {listing.pending_removal_requests ? (
-                        <Badge variant='destructive'>
-                          {listing.pending_removal_requests} removal request
-                          {listing.pending_removal_requests === 1 ? '' : 's'}
-                        </Badge>
-                      ) : null}
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <div className='flex justify-end gap-1'>
-                      {listing.has_page && listing.slug ? (
-                        <Button size='icon' variant='ghost' asChild>
-                          <a
-                            href={`${PUBLIC_SITE_URL}/studio/${listing.slug}`}
-                            target='_blank'
-                            rel='noreferrer'
-                            aria-label='Open public page'
+                    </TableCell>
+                    <TableCell className='hidden max-w-[240px] text-xs text-muted-foreground md:table-cell'>
+                      {listing.categories.length
+                        ? listing.categories.map((c) => c.name).join(', ')
+                        : '—'}
+                    </TableCell>
+                    <TableCell className='hidden sm:table-cell'>
+                      <div className='flex flex-wrap gap-1'>
+                        {listing.edited_fields.length ? (
+                          <Badge variant='secondary'>Edited</Badge>
+                        ) : null}
+                        {listing.pending_removal_requests ? (
+                          <Badge variant='destructive'>
+                            {listing.pending_removal_requests} removal request
+                            {listing.pending_removal_requests === 1 ? '' : 's'}
+                          </Badge>
+                        ) : null}
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <div className='flex justify-end gap-1'>
+                        {listing.has_page && listing.slug ? (
+                          <Button size='icon' variant='ghost' asChild>
+                            <a
+                              href={`${PUBLIC_SITE_URL}/studio/${listing.slug}`}
+                              target='_blank'
+                              rel='noreferrer'
+                              aria-label='Open public page'
+                            >
+                              <ExternalLink size={16} />
+                            </a>
+                          </Button>
+                        ) : null}
+                        <Button size='icon' variant='outline' asChild>
+                          <Link
+                            {...editorLink(listing.external_id)}
+                            aria-label='Edit listing'
                           >
-                            <ExternalLink size={16} />
-                          </a>
+                            <Pencil size={16} />
+                          </Link>
                         </Button>
-                      ) : null}
-                      <Button size='icon' variant='outline' asChild>
-                        <Link
-                          {...editorLink(listing.external_id)}
-                          aria-label='Edit listing'
-                        >
-                          <Pencil size={16} />
-                        </Link>
-                      </Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                  <OfferRow listing={listing} />
+                </Fragment>
               ))
             ) : (
               <TableRow>

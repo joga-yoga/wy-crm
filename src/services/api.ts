@@ -1,4 +1,4 @@
-import axios from 'axios'
+import axios, { type AxiosResponse } from 'axios'
 import {
   type AdminEvent,
   type AdminEventPayload,
@@ -39,8 +39,19 @@ import {
 } from '@/types/admin-studio'
 import { type AdminUserPayload, type AdminUser } from '@/types/admin-user'
 import { type CRMUser } from '@/types/crm-user'
+import type {
+  Discovery,
+  Source,
+  Prepared,
+  Preview,
+  Published,
+  Work,
+  Photo,
+  LibraryPhoto,
+} from '@/types/directory-offer'
 import type { RemovalPreview, RemovalTarget } from '@/types/removal'
 import { useAuthStore } from '@/stores/auth-store'
+import { count, observe } from '@/stores/offer-metrics'
 
 const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8000'
 const CRM_USERS_ENDPOINT = '/crm/users'
@@ -86,6 +97,34 @@ apiClient.interceptors.response.use((response) => {
   }
   return response
 })
+
+function measure(response?: AxiosResponse, config = response?.config) {
+  if (
+    !config?.headers.Authorization ||
+    config.headers.Authorization !==
+      `Bearer ${useAuthStore.getState().auth.accessToken}`
+  )
+    return
+  const stage = config.url?.match(
+    /\/directory\/listings\/[^/]+\/offers\/(extract|find|prepare)$/
+  )?.[1]
+  if (!stage) return
+  observe(response?.headers['server-timing'])
+  if (stage === 'extract') {
+    count('checked')
+    if (!response || response.status >= 400) count('unavailable')
+  }
+}
+apiClient.interceptors.response.use(
+  (response) => {
+    measure(response)
+    return response
+  },
+  (error) => {
+    if (axios.isAxiosError(error)) measure(error.response, error.config)
+    return Promise.reject(error)
+  }
+)
 
 // A missing or malformed response must never appear as an empty list.
 function requireList<T>(data: T[]): T[] {
@@ -773,4 +812,179 @@ export async function getClassTemplates({ signal }: { signal: AbortSignal }) {
     { signal }
   )
   return requireList(data)
+}
+
+const OFFER_PHOTOS_ENDPOINT = `${CRM_ADMIN_DIRECTORY_ENDPOINT}/offer-photos`
+
+export async function listOfferPhotos(signal: AbortSignal) {
+  const { data } = await apiClient.get<LibraryPhoto[]>(OFFER_PHOTOS_ENDPOINT, {
+    signal,
+  })
+  return requireList(data)
+}
+
+export async function getOfferPhoto(
+  id: string,
+  size: 'thumb' | 'full',
+  signal: AbortSignal
+) {
+  const { data } = await apiClient.get<Blob>(
+    `${OFFER_PHOTOS_ENDPOINT}/${encodeURIComponent(id)}/${size}`,
+    { responseType: 'blob', signal }
+  )
+  if (!data.size || data.type !== 'image/webp')
+    throw Error('Photo unavailable.')
+  return data
+}
+
+function offerPath(id: string) {
+  return `${CRM_ADMIN_DIRECTORY_ENDPOINT}/listings/${encodeURIComponent(id)}/offers`
+}
+export async function discoverOffers(id: string) {
+  return (
+    await apiClient.post<Discovery>(offerPath(id) + '/find', null, {
+      timeout: 85000,
+    })
+  ).data
+}
+export async function extractAnnouncement(id: string, url: string) {
+  return (
+    await apiClient.post<string>(
+      offerPath(id) + '/extract',
+      { url },
+      { timeout: 65000 }
+    )
+  ).data
+}
+export async function prepareOffer(id: string, { kind, passage }: Source) {
+  return (
+    await apiClient.post<Prepared>(
+      offerPath(id) + '/prepare',
+      { kind, passage, confirmed_single_edition: true },
+      { timeout: 135000 }
+    )
+  ).data
+}
+
+export async function offerOptions(id: string, q: string, signal: AbortSignal) {
+  return (
+    await apiClient.get<{
+      teachers: import('@/types/directory-offer').Teacher[]
+      venues: import('@/types/directory-offer').Venue[]
+    }>(offerPath(id) + '/options', { params: { q }, signal })
+  ).data
+}
+
+export async function listOffers(id: string, signal: AbortSignal) {
+  return (await apiClient.get<Published[]>(offerPath(id), { signal })).data
+}
+export async function readOffer(id: string, item: Published): Promise<Work> {
+  const { data } = await apiClient.get<
+    Pick<
+      Work,
+      | 'event_id'
+      | 'revision'
+      | 'facts'
+      | 'teacher'
+      | 'local_time'
+      | 'gallery'
+      | 'venue'
+    >
+  >(offerPath(id) + '/' + item.id)
+  return {
+    ...data,
+    request_id: crypto.randomUUID(),
+    source: { url: '', passage: '', kind: item.kind },
+    timezone: 'Europe/Warsaw',
+    venue: data.venue ?? { city: '', address_line1: '', title: '' },
+  }
+}
+export async function withdrawOffer(id: string, item: Published) {
+  return (
+    await apiClient.post<Published>(
+      offerPath(id) + '/' + item.id + '/withdraw',
+      null,
+      { params: { revision: item.revision } }
+    )
+  ).data
+}
+export async function publicationStatus(id: string, work: Work) {
+  if (work.event_id) {
+    const result = (await apiClient.get<Published[]>(offerPath(id))).data.find(
+      (item) => item.id === work.event_id
+    )
+    if (!result || result.revision !== work.revision)
+      throw Error('Refresh to inspect the changed record.')
+    return null
+  }
+  return (
+    await apiClient.get<Published | null>(
+      offerPath(id) + '/status/' + work.request_id
+    )
+  ).data
+}
+function reviewBody(work: Work) {
+  const body = new FormData()
+  function photo({ file, id, digest, source_digest }: Photo) {
+    if (file) body.append('files', file)
+    return { id, digest, source_digest }
+  }
+  const { teacher, venue, facts } = work
+  const selected = facts.kind === 'retreat' || facts.is_onsite
+  body.append(
+    'data',
+    JSON.stringify({
+      request_id: work.request_id,
+      event_id: work.event_id,
+      revision: work.revision,
+      confirmed: true,
+      cancelled: work.source.cancelled ?? false,
+      timezone: work.timezone,
+      local_time: work.local_time || undefined,
+      facts,
+      venue: selected ? (venue.id ? { id: venue.id } : venue) : null,
+      gallery: work.gallery.map(photo),
+      teacher: teacher.id
+        ? { id: teacher.id }
+        : { ...teacher, portrait: teacher.portrait && photo(teacher.portrait) },
+    })
+  )
+  return body
+}
+export async function previewOffer(id: string, work: Work) {
+  return (
+    await apiClient.post<Preview>(
+      offerPath(id) + '/preview',
+      reviewBody(work),
+      { timeout: 60000 }
+    )
+  ).data
+}
+export async function publishOffer(id: string, work: Work, token: string) {
+  const body = reviewBody(work)
+  body.append('token', token)
+  return (
+    await apiClient.post<Published>(offerPath(id) + '/publish', body, {
+      timeout: 150000,
+    })
+  ).data
+}
+
+export async function sendOfferEmail(
+  id: string,
+  item: Published
+): Promise<void> {
+  if (!useAuthStore.getState().auth.accessToken) return
+  // No redirect replay or HTTP error interception for this one-shot action.
+  await apiClient.post(
+    offerPath(id) + '/' + encodeURIComponent(item.id) + '/send-email',
+    undefined,
+    {
+      params: { revision: item.revision },
+      adapter: 'fetch',
+      fetchOptions: { redirect: 'error' },
+      validateStatus: () => true,
+      timeout: 120000,
+    }
+  )
 }
