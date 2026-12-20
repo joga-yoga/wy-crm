@@ -105,6 +105,10 @@ export interface Venue {
   city: string
   country?: string
   country_code?: string
+  postal_code?: string
+  latitude?: number | null
+  longitude?: number | null
+  google_place_id?: string | null
 }
 export interface LibraryPhoto {
   id: string

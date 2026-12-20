@@ -4,6 +4,7 @@ import { offerOptions } from '@/services/api'
 import type { DirectoryListing } from '@/types/admin-directory'
 import type { Work } from '@/types/directory-offer'
 import { Button } from '@/components/ui/button'
+import { ManualPin, MapPoint, VenueFinder } from '../../locations/venue-map'
 import { Field, FactFields } from './facts'
 import { Gallery, Picture } from './gallery'
 import { LeadContext } from './lead-context'
@@ -90,6 +91,50 @@ export function Editor({
                   {v.title} · {v.address_line1}, {v.city}
                 </Button>
               ))}
+              <VenueFinder
+                key={JSON.stringify([
+                  id,
+                  work.request_id,
+                  venue.id,
+                  venue.address_line1,
+                  venue.postal_code,
+                  venue.city,
+                  venue.country,
+                  venue.country_code,
+                ])}
+                address={[
+                  venue.address_line1,
+                  venue.postal_code,
+                  venue.city,
+                  venue.country,
+                ]
+                  .filter(Boolean)
+                  .join(', ')}
+                onSelect={({
+                  address_line1,
+                  city,
+                  country,
+                  country_code,
+                  postal_code,
+                  latitude,
+                  longitude,
+                  google_place_id,
+                }) =>
+                  set({
+                    venue: {
+                      title: venue.title,
+                      address_line1,
+                      city,
+                      country,
+                      country_code: country_code || undefined,
+                      postal_code,
+                      latitude,
+                      longitude,
+                      google_place_id,
+                    },
+                  })
+                }
+              />
               {venue.id ? (
                 <p>
                   {venue.title} · {venue.address_line1}, {venue.city}{' '}
@@ -107,6 +152,7 @@ export function Editor({
                   [
                     'title',
                     'address_line1',
+                    'postal_code',
                     'city',
                     'country',
                     'country_code',
@@ -118,16 +164,51 @@ export function Editor({
                       [
                         'Venue name',
                         'Street and number',
+                        'Postal code',
                         'City',
                         'Country',
                         'Country code',
                       ][i]
                     }
                     value={venue[key]}
-                    set={(v) => set({ venue: { ...venue, [key]: v } })}
+                    set={(v) =>
+                      set({
+                        venue: {
+                          ...venue,
+                          [key]: v,
+                          ...(key === 'title'
+                            ? {}
+                            : {
+                                latitude: undefined,
+                                longitude: undefined,
+                                google_place_id: undefined,
+                              }),
+                        },
+                      })
+                    }
                   />
                 ))
               )}
+              <MapPoint {...venue} />
+              {venue.id && (
+                <p className='text-sm text-muted-foreground'>
+                  Changing the pin here only affects this offer.
+                </p>
+              )}
+              <ManualPin
+                key={JSON.stringify(venue)}
+                onApply={(latitude, longitude) =>
+                  set({
+                    venue: {
+                      ...venue,
+                      id: undefined,
+                      latitude,
+                      longitude,
+                      google_place_id: undefined,
+                    },
+                  })
+                }
+              />
             </fieldset>
           )}
           <fieldset className='min-w-0 space-y-2 rounded border p-3'>

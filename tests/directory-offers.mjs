@@ -27,6 +27,17 @@ const branch = (external_id, eligible = true) => ({
   offer_eligible: eligible,
 })
 const calls = []
+let savedLocation
+const goodAddress = 'Droga 1, 00-123 Testowo, Poland'
+const badAddress = 'Droga 1, Elsewhere, Poland'
+const point = { latitude: 51.123, longitude: 19.456 }
+const venueDetails = {
+  address_line1: 'Droga 1',
+  city: 'Testowo',
+  postal_code: '00-123',
+  country: 'Poland',
+  country_code: 'PL',
+}
 const photoCalls = []
 const sha = (bytes) => createHash('sha256').update(bytes).digest('hex')
 const library = [
@@ -80,7 +91,10 @@ await page.route('**/*', async (route) => {
         ] || 'application/octet-stream',
     })
   }
-  if (url.hostname !== 'localhost' || !path.startsWith('/crm/'))
+  if (
+    url.hostname !== 'localhost' ||
+    (!path.startsWith('/crm/') && !path.startsWith('/places/'))
+  )
     return route.abort()
   const respond = (json, status = 200) =>
     route.fulfill({
@@ -88,6 +102,32 @@ await page.route('**/*', async (route) => {
       status,
       headers: { 'access-control-allow-origin': origin },
     })
+  if (path === '/places/address') {
+    assert.ok(url.searchParams.get('q').includes('Droga'))
+    return respond([
+      { place_id: 'missing', description: badAddress },
+      { place_id: 'selected', description: goodAddress },
+    ])
+  }
+  if (path === '/places/details') {
+    assert.equal(url.searchParams.get('include_address'), 'true')
+    const place_id = url.searchParams.get('place_id')
+    return respond({
+      place_id,
+      address: { ...venueDetails, state_province: 'Region' },
+      ...(place_id === 'selected' ? point : {}),
+    })
+  }
+  if (path === '/crm/admin/partners')
+    return respond([{ id: 'partner', user_name: 'Local partner' }])
+  if (path === '/crm/admin/locations' && req.method() === 'GET')
+    return respond(savedLocation ? [savedLocation] : [])
+  if (path.startsWith('/crm/admin/locations')) {
+    if (['POST', 'PATCH'].includes(req.method())) {
+      savedLocation = { ...req.postDataJSON(), id: 'venue' }
+    }
+    return respond(savedLocation)
+  }
   if (path.endsWith('/me'))
     return respond({
       id: 'actor',
@@ -131,7 +171,15 @@ await page.route('**/*', async (route) => {
     return respond({
       event_id: published.id,
       revision: published.revision,
+      venue: {
+        id: 'existing',
+        title: 'Yoga A',
+        ...venueDetails,
+        ...point,
+        google_place_id: 'selected',
+      },
       facts: {
+        is_onsite: true,
         kind: 'workshop',
         title: published.title,
         occurrences: sessions,
@@ -179,7 +227,13 @@ await page.route('**/*', async (route) => {
     const form = await new Response(req.postDataBuffer(), {
       headers: { 'Content-Type': req.headers()['content-type'] },
     }).formData()
-    const { facts, gallery } = JSON.parse(form.get('data'))
+    const { facts, gallery, venue } = JSON.parse(form.get('data'))
+    assert.deepEqual(venue, {
+      ...venueDetails,
+      ...point,
+      google_place_id: 'selected',
+      title: 'Yoga A',
+    })
     assert.deepEqual(
       gallery,
       expectedGallery.map((digest, i) =>
@@ -204,6 +258,7 @@ await page.route('**/*', async (route) => {
     }
     return respond({
       view: {
+        venue,
         data: {
           facts: {
             ...facts,
@@ -222,7 +277,39 @@ await page.route('**/*', async (route) => {
 })
 const button = (name) => page.getByRole('button', { name, exact: true })
 const label = (name) => page.getByLabel(name, { exact: true })
+const pin = page.getByRole('link', { name: /Check map pin/ })
 try {
+  await page.goto(origin + '/locations/new')
+  await page.getByText('Select partner', { exact: true }).click()
+  await page.getByRole('option', { name: /Local partner/ }).click()
+  await label('title').fill('Studio')
+  await label('Search with Google Maps').fill('Droga 1')
+  await button(goodAddress).click()
+  await pin.waitFor()
+  await button('Save').click()
+  await page.waitForURL(origin + '/locations')
+  assert.equal(savedLocation.partner_id, 'partner')
+  assert.equal(savedLocation.latitude, point.latitude)
+  assert.equal(savedLocation.longitude, point.longitude)
+  assert.equal(savedLocation.google_place_id, 'selected')
+  await page.goto(origin + '/locations/venue/edit')
+  await pin.waitFor()
+  assert.equal(await label('postal code').inputValue(), '00-123')
+  await label('address line1').fill('Droga 2')
+  assert.equal(await pin.count(), 0)
+  assert.equal(await label('google place id').inputValue(), '')
+  await button('Save').click()
+  await page.getByText(/enter a valid latitude/).waitFor()
+  await button('Find address').click()
+  await button(goodAddress).click()
+  await pin.waitFor()
+  await label('title').fill('New studio')
+  await button('Save').click()
+  await page.waitForURL(origin + '/locations')
+  assert.equal(savedLocation.title, 'New studio')
+  assert.equal(savedLocation.latitude, point.latitude)
+  assert.equal(savedLocation.longitude, point.longitude)
+  assert.equal(savedLocation.google_place_id, 'selected')
   await page.goto(origin + '/directory?city=testowo')
   await button('Find offers').first().waitFor()
   assert.equal(await button('Find offers').nth(1).isDisabled(), true)
@@ -258,8 +345,24 @@ try {
   assert.equal(await descriptions.last().inputValue(), '')
   await button('Remove session').last().click()
   assert.equal(await label('Street and number').inputValue(), 'Droga 1')
+  await button('Find address').click()
+  await button(goodAddress).waitFor()
+  assert.equal(await pin.count(), 0)
+  await button(badAddress).click()
+  await page.getByText(/Could not locate/).waitFor()
+  assert.equal(await pin.count(), 0)
+  await button(goodAddress).click()
+  await pin.waitFor()
+  assert.equal(await label('Postal code').inputValue(), '00-123')
+  await label('City').fill('Another city')
+  assert.equal(await pin.count(), 0)
+  await page.getByText(/coordinates before preview/).waitFor()
+  await button('Find address').click()
+  await button(goodAddress).click()
+  await pin.waitFor()
   await button('Close').first().click()
   await button('Resume editor').click()
+  await pin.waitFor()
   assert.equal(await label('Title').inputValue(), 'Revised')
   await label('Instructor name').fill('Teacher')
   assert.deepEqual(photoCalls, [])
@@ -283,7 +386,9 @@ try {
       const ctx = canvas.getContext('2d')
       ctx.fillStyle = 'rgb(' + i * 40 + ',3,0)'
       ctx.fillRect(0, 0, canvas.width, canvas.height)
-      return canvas.toDataURL(i === 2 ? 'image/jpeg' : 'image/png').split(',')[1]
+      return canvas
+        .toDataURL(i === 2 ? 'image/jpeg' : 'image/png')
+        .split(',')[1]
     })
   )
   const files = pictures.map((value, i) => ({
@@ -306,7 +411,9 @@ try {
       const bytes = await (await fetch(img.src)).arrayBuffer()
       return { width, height, bytes: Array.from(new Uint8Array(bytes)) }
     })
-  assert.ok(resized.width >= 1400 && resized.width * resized.height <= 1_600_000)
+  assert.ok(
+    resized.width >= 1400 && resized.width * resized.height <= 1_600_000
+  )
   resizedSource = sha(files[2].buffer)
   assert.ok(await button('Preview').isDisabled())
   await input.setInputFiles([files[0]])
@@ -330,7 +437,9 @@ try {
   ).map((value) => Buffer.from(value, 'base64'))
   library.forEach((item, i) => {
     item.digest = sha(webps[i])
-    item.source_digest = sha(item.name === 'Sunset' ? files[1].buffer : 'source-' + i)
+    item.source_digest = sha(
+      item.name === 'Sunset' ? files[1].buffer : 'source-' + i
+    )
   })
   await input.setInputFiles([
     { name: 'different-name.webp', mimeType: 'image/webp', buffer: webps[0] },
@@ -381,6 +490,13 @@ try {
   await page.getByLabel(/I verified/).check()
   await button('Preview').click()
   await button('Publish this edition').waitFor()
+  assert.match(
+    await page
+      .locator('article')
+      .getByRole('link', { name: /Check map pin/ })
+      .getAttribute('href'),
+    /query=51.123,19.456$/
+  )
   const previewRows = page.locator('article ol > li')
   assert.match(
     await previewRows.first().innerText(),
@@ -401,6 +517,17 @@ try {
   await page.getByText('Published edition', { exact: false }).first().waitFor()
   assert.equal(submitted, 1)
   await button('Edit offer').click()
+  await pin.waitFor()
+  await page.getByText('Enter coordinates manually').click()
+  await label('Latitude, longitude').fill('140, 1')
+  assert.ok(await button('Apply coordinates').isDisabled())
+  await label('Latitude, longitude').fill('0, -10.5')
+  await button('Apply coordinates').click()
+  assert.match(await pin.getAttribute('href'), /query=0,-10.5$/)
+  assert.equal(await label('Street and number').inputValue(), 'Droga 1')
+  await button('Find address').click()
+  await button(goodAddress).click()
+  await page.getByRole('link', { name: /Check map pin.*51.123/ }).waitFor()
   await page.setViewportSize({ width: 390, height: 844 })
   await button('Browse photo library').click()
   await button('In gallery Breathing').waitFor()

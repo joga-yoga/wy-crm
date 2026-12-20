@@ -1,23 +1,48 @@
-import { zodResolver } from '@hookform/resolvers/zod'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
-import { useForm } from 'react-hook-form'
 import { z } from 'zod'
+import { useForm, useWatch } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import {
+  useIsMutating,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
+import {
+  createAdminLocation,
+  getAdminLocation,
+  updateAdminLocation,
+} from '@/services/api'
 import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/components/ui/form'
+import { Input } from '@/components/ui/input'
 import { ConfigDrawer } from '@/components/config-drawer'
-import { EntityReferenceField } from '@/components/entity-reference-field'
 import { EntityJsonModal } from '@/components/entity-json-modal'
+import { EntityReferenceField } from '@/components/entity-reference-field'
 import { Header } from '@/components/layout/header'
 import { ProfileDropdown } from '@/components/profile-dropdown'
 import { Search } from '@/components/search'
 import { ThemeSwitch } from '@/components/theme-switch'
-import { Button } from '@/components/ui/button'
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
-import { Input } from '@/components/ui/input'
-import { createAdminLocation, getAdminLocation, updateAdminLocation } from '@/services/api'
 import { EditorMain } from '../editor-main'
 import { useEditorNavigate } from '../use-editor-navigate'
+import { MapPoint, VenueFinder } from './venue-map'
 
+const addressFields = [
+  'address_line1',
+  'city',
+  'state_province',
+  'postal_code',
+  'country',
+  'country_code',
+] as const
 const schema = z.object({
   partner_id: z.string().min(1, 'Partner ID is required'),
   title: z.string(),
@@ -42,6 +67,7 @@ type LocationFormPageProps = {
 
 export function LocationFormPage({ mode, locationId }: LocationFormPageProps) {
   const isEdit = mode === 'edit'
+  const resolving = useIsMutating({ mutationKey: ['venue-pin'] }) > 0
   const navigate = useEditorNavigate()
   const queryClient = useQueryClient()
 
@@ -63,6 +89,16 @@ export function LocationFormPage({ mode, locationId }: LocationFormPageProps) {
     },
   })
 
+  const values = useWatch({ control: form.control })
+  const address = [
+    values.address_line1,
+    values.postal_code,
+    values.city,
+    values.state_province,
+    values.country || values.country_code,
+  ]
+    .filter(Boolean)
+    .join(', ')
   const locationQuery = useQuery({
     queryKey: ['admin-location', locationId],
     queryFn: ({ signal }) => getAdminLocation(locationId as string, signal),
@@ -99,10 +135,18 @@ export function LocationFormPage({ mode, locationId }: LocationFormPageProps) {
   })
 
   const updateMutation = useMutation({
-    mutationFn: ({ id, payload }: { id: string; payload: Record<string, unknown> }) =>
-      updateAdminLocation(id, payload),
+    mutationFn: ({
+      id,
+      payload,
+    }: {
+      id: string
+      payload: Record<string, unknown>
+    }) => updateAdminLocation(id, payload),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['admin-location', locationId], refetchType: 'none' })
+      await queryClient.invalidateQueries({
+        queryKey: ['admin-location', locationId],
+        refetchType: 'none',
+      })
       await queryClient.invalidateQueries({ queryKey: ['admin-locations'] })
       toast.success('Location updated')
       navigate({ to: '/locations' })
@@ -125,13 +169,43 @@ export function LocationFormPage({ mode, locationId }: LocationFormPageProps) {
           <h2 className='text-2xl font-bold tracking-tight'>
             {isEdit ? 'Edit Location' : 'Create Location'}
           </h2>
-          {isEdit ? <EntityJsonModal entityName='Location' data={location} /> : null}
+          {isEdit ? (
+            <EntityJsonModal entityName='Location' data={location} />
+          ) : null}
         </div>
 
         <Form {...form}>
           <form
             className='space-y-4'
             onSubmit={form.handleSubmit((values) => {
+              if (resolving) return
+              const hasAddressChange =
+                !isEdit ||
+                addressFields.some((k) => values[k] !== (location?.[k] ?? ''))
+              const lat = values.latitude.trim()
+              const lng = values.longitude.trim()
+              if (
+                lat ||
+                lng ||
+                values.google_place_id ||
+                (hasAddressChange && address)
+              ) {
+                if (
+                  !lat ||
+                  !lng ||
+                  !(Math.abs(Number(lat)) <= 90 && Math.abs(Number(lng)) <= 180)
+                ) {
+                  form.setError(
+                    'latitude',
+                    {
+                      message:
+                        'Select a map address or enter a valid latitude and longitude.',
+                    },
+                    { shouldFocus: true }
+                  )
+                  return
+                }
+              }
               const payload = {
                 partner_id: values.partner_id,
                 title: values.title || null,
@@ -142,8 +216,8 @@ export function LocationFormPage({ mode, locationId }: LocationFormPageProps) {
                 postal_code: values.postal_code || null,
                 country: values.country || null,
                 country_code: values.country_code || null,
-                latitude: values.latitude ? Number(values.latitude) : null,
-                longitude: values.longitude ? Number(values.longitude) : null,
+                latitude: lat ? Number(lat) : null,
+                longitude: lng ? Number(lng) : null,
                 google_place_id: values.google_place_id || null,
               }
 
@@ -174,6 +248,27 @@ export function LocationFormPage({ mode, locationId }: LocationFormPageProps) {
               )}
             />
 
+            <VenueFinder
+              key={JSON.stringify([
+                locationId,
+                ...addressFields.map((k) => values[k]),
+              ])}
+              address={address}
+              onSelect={(place) => {
+                for (const k of [
+                  ...addressFields,
+                  'latitude',
+                  'longitude',
+                  'google_place_id',
+                ] as const)
+                  form.setValue(k, String(place[k]), { shouldDirty: true })
+                form.clearErrors('latitude')
+              }}
+            />
+            <MapPoint
+              latitude={values.latitude ? Number(values.latitude) : null}
+              longitude={values.longitude ? Number(values.longitude) : null}
+            />
             {(
               [
                 'title',
@@ -197,7 +292,30 @@ export function LocationFormPage({ mode, locationId }: LocationFormPageProps) {
                   <FormItem>
                     <FormLabel>{field.name.replace(/_/g, ' ')}</FormLabel>
                     <FormControl>
-                      <Input {...field} value={field.value} />
+                      <Input
+                        {...field}
+                        value={field.value}
+                        readOnly={fieldName === 'google_place_id'}
+                        onChange={(e) => {
+                          field.onChange(e)
+                          if (addressFields.some((k) => k === fieldName)) {
+                            form.setValue('latitude', '', { shouldDirty: true })
+                            form.setValue('longitude', '', {
+                              shouldDirty: true,
+                            })
+                            form.setValue('google_place_id', '', {
+                              shouldDirty: true,
+                            })
+                          } else if (
+                            fieldName === 'latitude' ||
+                            fieldName === 'longitude'
+                          ) {
+                            form.setValue('google_place_id', '', {
+                              shouldDirty: true,
+                            })
+                          }
+                        }}
+                      />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -206,10 +324,21 @@ export function LocationFormPage({ mode, locationId }: LocationFormPageProps) {
             ))}
 
             <div className='flex gap-2'>
-              <Button type='button' variant='outline' onClick={() => navigate({ to: '/locations' })}>
+              <Button
+                type='button'
+                variant='outline'
+                onClick={() => navigate({ to: '/locations' })}
+              >
                 Cancel
               </Button>
-              <Button type='submit' disabled={createMutation.isPending || updateMutation.isPending}>
+              <Button
+                type='submit'
+                disabled={
+                  resolving ||
+                  createMutation.isPending ||
+                  updateMutation.isPending
+                }
+              >
                 Save
               </Button>
             </div>

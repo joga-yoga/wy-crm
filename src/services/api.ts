@@ -479,6 +479,42 @@ export async function getAdminLocations({
   return requireList(data)
 }
 
+export async function searchVenueAddresses(q: string, signal: AbortSignal) {
+  const { data } = await apiClient.get<
+    { place_id: string; description: string }[]
+  >('/places/address', { params: { q }, signal })
+  return data
+}
+
+export async function resolveVenueAddress(place_id: string) {
+  const { data } = await apiClient.get<{
+    place_id: string
+    latitude: number | null
+    longitude: number | null
+    address: {
+      address_line1: string
+      city: string
+      postal_code: string
+      state_province: string
+      country: string
+      country_code: string
+    }
+  }>('/places/details', { params: { place_id, include_address: true } })
+  const { latitude, longitude, address } = data
+  if (
+    !data.place_id ||
+    !address?.address_line1 ||
+    latitude == null ||
+    !Number.isFinite(latitude) ||
+    Math.abs(latitude) > 90 ||
+    longitude == null ||
+    !Number.isFinite(longitude) ||
+    Math.abs(longitude) > 180
+  )
+    throw Error('Missing location details')
+  return { ...address, latitude, longitude, google_place_id: data.place_id }
+}
+
 export async function getAdminLocation(id: string, signal?: AbortSignal) {
   const { data } = await apiClient.get<AdminLocation>(
     `${CRM_ADMIN_LOCATIONS_ENDPOINT}/${id}`,
