@@ -1,6 +1,11 @@
 import { useState } from 'react'
 import { isAxiosError } from 'axios'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  useIsMutating,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
 import {
   listOffers,
   previewOffer,
@@ -11,6 +16,7 @@ import {
 } from '@/services/api'
 import type { Preview, Published, Work } from '@/types/directory-offer'
 import { Button } from '@/components/ui/button'
+import { MapPoint } from '../../locations/venue-map'
 import { DIRECTORY_LISTINGS_KEY, PUBLIC_SITE_URL } from '../lib'
 import { Picture } from './gallery'
 import { patch, read, session, useRows } from './memory'
@@ -226,6 +232,7 @@ function Review({ result, work }: { result: Preview; work: Work }) {
           ? [
               venue.title,
               venue.address_line1,
+              venue.postal_code,
               venue.city,
               venue.country,
               venue.country_code,
@@ -234,6 +241,7 @@ function Review({ result, work }: { result: Preview; work: Work }) {
               .join(', ')
           : 'Online'}
       </p>
+      {venue && <MapPoint {...venue} />}
       <p>
         First start ·{' '}
         {work.facts.kind === 'workshop'
@@ -355,6 +363,11 @@ export function Confirmation({ id, work }: { id: string; work: Work }) {
     !work.teacher.name.trim() ||
     !work.facts.title?.trim() ||
     !!work.source.cancelled
+  const resolving = useIsMutating({ mutationKey: ['venue-pin'] }) > 0
+  const missingPin =
+    (work.facts.kind === 'retreat' || work.facts.is_onsite) &&
+    (!work.venue.id || !work.event_id) &&
+    (work.venue.latitude == null || work.venue.longitude == null)
   const sessionProblem =
     work.facts.kind === 'workshop' && workshopPlan(work.facts).problem
   return (
@@ -367,6 +380,11 @@ export function Confirmation({ id, work }: { id: string; work: Work }) {
       )}
       {blocked && (
         <p>Preview needs a title, an instructor and five different photos.</p>
+      )}
+      {missingPin && (
+        <p role='alert'>
+          Select a map address or enter the venue coordinates before preview.
+        </p>
       )}
       {sessionProblem && <p role='alert'>{sessionProblem}</p>}
       <label>
@@ -392,7 +410,7 @@ export function Confirmation({ id, work }: { id: string; work: Work }) {
         <>
           <Review result={reviewed} work={work} />
           <Button
-            disabled={!!sessionProblem}
+            disabled={resolving || !!sessionProblem}
             onClick={() => void run('publish')}
           >
             {work.event_id
@@ -402,7 +420,13 @@ export function Confirmation({ id, work }: { id: string; work: Work }) {
         </>
       ) : (
         <Button
-          disabled={blocked || !!sessionProblem || checked !== work}
+          disabled={
+            resolving ||
+            blocked ||
+            missingPin ||
+            !!sessionProblem ||
+            checked !== work
+          }
           onClick={() => void run('preview')}
         >
           Preview
