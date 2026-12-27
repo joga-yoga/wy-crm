@@ -27,6 +27,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { ReadStatus } from '@/components/read-status'
+import { AddOrganizer } from './add-organizer'
 import { DirectoryShell, StateBadge } from './components'
 import {
   DIRECTORY_CITIES_KEY,
@@ -153,8 +154,11 @@ export function DirectoryListingsPage({ search, onSearchChange }: Props) {
   return (
     <DirectoryShell
       title='Studio directory'
-      description='Studios imported from the crawl. Edits go live on the site within minutes and survive the next import.'
+      description='Schools and independent organizers. Edits go live within minutes and survive the next import.'
     >
+      <div className='flex justify-end'>
+        <AddOrganizer />
+      </div>
       <div className='grid gap-2 sm:grid-cols-[1fr_220px_220px]'>
         <Input
           placeholder='Search name, address, slug, ID or Google CID…'

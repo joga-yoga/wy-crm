@@ -155,3 +155,21 @@ export interface DirectoryRemovalRequest {
   listing_slug: string | null
   listing_is_suppressed: boolean | null
 }
+
+export interface DirectoryOrganizer {
+  request_id: string
+  kind: 'school' | 'teacher' | 'ayurveda'
+  name: string
+  city: string
+  description: string
+  website: string | null
+  phone: string | null
+  email: string | null
+  address: string | null
+  categories: Pick<DirectoryCategory, 'kind' | 'slug'>[]
+}
+export interface OrganizerCheck {
+  external_id: string
+  slug: string
+  matches: { external_id: string | null; name: string; reason: string }[]
+}

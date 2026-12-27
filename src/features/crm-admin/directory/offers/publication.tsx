@@ -234,6 +234,7 @@ function Review({ result, work }: { result: Preview; work: Work }) {
               venue.address_line1,
               venue.postal_code,
               venue.city,
+              venue.state_province,
               venue.country,
               venue.country_code,
             ]
