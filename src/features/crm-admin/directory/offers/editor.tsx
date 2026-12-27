@@ -99,6 +99,7 @@ export function Editor({
                   venue.address_line1,
                   venue.postal_code,
                   venue.city,
+                  venue.state_province,
                   venue.country,
                   venue.country_code,
                 ])}
@@ -106,6 +107,7 @@ export function Editor({
                   venue.address_line1,
                   venue.postal_code,
                   venue.city,
+                  venue.state_province,
                   venue.country,
                 ]
                   .filter(Boolean)
@@ -115,6 +117,7 @@ export function Editor({
                   city,
                   country,
                   country_code,
+                  state_province,
                   postal_code,
                   latitude,
                   longitude,
@@ -127,6 +130,7 @@ export function Editor({
                       city,
                       country,
                       country_code: country_code || undefined,
+                      state_province: state_province || undefined,
                       postal_code,
                       latitude,
                       longitude,
@@ -154,6 +158,7 @@ export function Editor({
                     'address_line1',
                     'postal_code',
                     'city',
+                    'state_province',
                     'country',
                     'country_code',
                   ] as const
@@ -166,19 +171,27 @@ export function Editor({
                         'Street and number',
                         'Postal code',
                         'City',
+                        'Region / province',
                         'Country',
                         'Country code',
                       ][i]
                     }
-                    value={venue[key]}
+                    value={venue[key] ?? undefined}
                     set={(v) =>
                       set({
                         venue: {
                           ...venue,
-                          [key]: v,
-                          ...(key === 'title'
+                          [key]:
+                            key === 'state_province' && !v.trim()
+                              ? undefined
+                              : v,
+                          ...(key === 'title' || key === 'state_province'
                             ? {}
                             : {
+                                ...((key === 'country' ||
+                                  key === 'country_code') && {
+                                  state_province: undefined,
+                                }),
                                 latitude: undefined,
                                 longitude: undefined,
                                 google_place_id: undefined,

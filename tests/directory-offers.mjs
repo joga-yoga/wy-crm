@@ -37,6 +37,7 @@ const venueDetails = {
   postal_code: '00-123',
   country: 'Poland',
   country_code: 'PL',
+  state_province: 'Mazowieckie',
 }
 const photoCalls = []
 const sha = (bytes) => createHash('sha256').update(bytes).digest('hex')
@@ -114,7 +115,7 @@ await page.route('**/*', async (route) => {
     const place_id = url.searchParams.get('place_id')
     return respond({
       place_id,
-      address: { ...venueDetails, state_province: 'Region' },
+      address: venueDetails,
       ...(place_id === 'selected' ? point : {}),
     })
   }
@@ -136,6 +137,17 @@ await page.route('**/*', async (route) => {
     })
   if (path.endsWith('/cities'))
     return respond([{ slug: 'testowo', name: 'Testowo', listings: 51 }])
+  if (path.endsWith('/categories')) return respond([{name:'Hatha',kind:'yoga_style',slug:'hatha',publishable:true}])
+  if (path.endsWith('/listings/check')) {
+    const data=req.postDataJSON()
+    assert.equal(data.address,null)
+    return respond({slug:'joga-solo',external_id:'new',matches:data.name==='Yoga A'?[{name:'Yoga A',external_id:'A',reason:'name'}]:[]})
+  }
+  if(path.endsWith('/listings') && req.method()==='POST'){
+    assert.equal(req.postDataJSON().name,'Joga Solo')
+    return respond(branch('new'))
+  }
+  if(path.endsWith('/listings/new')) return respond({...branch('new'),pricing:[],pending_removal_requests:0})
   if (path.endsWith('/listings')) {
     const items =
       Number(url.searchParams.get('offset')) === 0
@@ -311,6 +323,18 @@ try {
   assert.equal(savedLocation.longitude, point.longitude)
   assert.equal(savedLocation.google_place_id, 'selected')
   await page.goto(origin + '/directory?city=testowo')
+  await button('Add organizer').click()
+  const organizer=page.getByRole('dialog')
+  await organizer.locator('select[name=category]').selectOption({label:'Hatha'})
+  for (const [k,v] of Object.entries({name:'Yoga A',city:'Łódź',description:'Codzienna praktyka hatha jogi.',website:'https://example.org'})) await organizer.locator('[name='+k+']').fill(v)
+  await button('Check directory').click()
+  await organizer.getByText(/Possible matches/).waitFor()
+  assert.equal(await button('Publish organizer').count(),0)
+  await organizer.locator('[name=name]').fill('Joga Solo')
+  await button('Check directory').click()
+  await button('Publish organizer').click()
+  await page.waitForURL(origin+'/directory/new')
+  await page.goto(origin+'/directory?city=testowo')
   await button('Find offers').first().waitFor()
   assert.equal(await button('Find offers').nth(1).isDisabled(), true)
   assert.deepEqual(calls, [])
@@ -354,6 +378,11 @@ try {
   await button(goodAddress).click()
   await pin.waitFor()
   assert.equal(await label('Postal code').inputValue(), '00-123')
+  assert.equal(await label('Region / province').inputValue(), 'Mazowieckie')
+  await label('Region / province').fill('Bali')
+  assert.equal(await pin.count(), 1)
+  await label('Country code').fill('ID')
+  assert.equal(await label('Region / province').inputValue(), '')
   await label('City').fill('Another city')
   assert.equal(await pin.count(), 0)
   await page.getByText(/coordinates before preview/).waitFor()

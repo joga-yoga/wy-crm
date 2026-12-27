@@ -104,6 +104,7 @@ export interface Venue {
   address_line1: string
   city: string
   country?: string
+  state_province?: string | null
   country_code?: string
   postal_code?: string
   latitude?: number | null

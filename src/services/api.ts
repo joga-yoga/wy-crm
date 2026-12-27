@@ -15,6 +15,8 @@ import {
 } from '@/types/admin-core'
 import {
   type DirectoryCategoryOption,
+  type DirectoryOrganizer,
+  type OrganizerCheck,
   type DirectoryCity,
   type DirectoryCityUpdatePayload,
   type DirectoryListingDetail,
@@ -1023,4 +1025,19 @@ export async function sendOfferEmail(
       timeout: 120000,
     }
   )
+}
+
+export async function checkDirectoryOrganizer(payload: DirectoryOrganizer) {
+  const { data } = await apiClient.post<OrganizerCheck>(
+    CRM_ADMIN_DIRECTORY_ENDPOINT + '/listings/check',
+    payload
+  )
+  return data
+}
+export async function createDirectoryOrganizer(payload: DirectoryOrganizer) {
+  const { data } = await apiClient.post<DirectoryListingDetail>(
+    CRM_ADMIN_DIRECTORY_ENDPOINT + '/listings',
+    payload
+  )
+  return data
 }
