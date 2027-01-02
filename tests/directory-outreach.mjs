@@ -25,6 +25,17 @@ const branch = {
   offer_eligible: true,
 }
 const requests = []
+const availability = []
+let retreat = {
+  title: 'Weekend w Socach',
+  id: '336306ae-722e-43ff-9af7-75100227270f',
+  kind: 'retreat',
+  revision,
+  start: '2027-03-12',
+  public: false,
+  path: null,
+  is_sold_out: false,
+}
 const errors = []
 let reads = 0
 let eligible = true
@@ -39,6 +50,7 @@ await context.addCookies([
 context.on('page', (page) => {
   page.on('pageerror', (e) => errors.push(String(e)))
   page.on('dialog', (d) => {
+    if (d.message().includes('Weekend w Socach')) return void d.accept()
     errors.push(d.message())
     void d.dismiss()
   })
@@ -63,6 +75,18 @@ await context.route('**/*', async (route) => {
   const respond = (json, status = 200) =>
     route.fulfill({ json, status, headers })
   if (request.method() === 'POST') {
+    if (path === base + '/' + retreat.id + '/availability') {
+      const body = request.postDataJSON()
+      availability.push(body)
+      retreat = {
+        ...retreat,
+        public: true,
+        path: '/wyjazdy/weekend-w-socach',
+        is_sold_out: body.is_sold_out,
+        revision: revision + '-' + availability.length,
+      }
+      return respond(retreat)
+    }
     requests.push([
       path,
       [...url.searchParams],
@@ -97,7 +121,7 @@ await context.route('**/*', async (route) => {
         path: i === 3 ? null : '/wydarzenia/' + i,
         public: i !== 3,
         can_send_email: i < 2 && eligible,
-      }))
+      })).concat(retreat)
     )
   }
   return respond([])
@@ -164,6 +188,18 @@ try {
     await first.locator('body').innerText(),
     /must stay silent|Dzień dobry|recipient|delivery/i
   )
+  const control = (name) => first.getByRole('button', { name, exact: true })
+  await control('Restore as sold out').click()
+  await first.getByText('Brak miejsc', { exact: true }).waitFor()
+  await control('Return to listings').click()
+  await control('Mark as sold out').click()
+  await control('Return to listings').waitFor()
+  assert.deepEqual(availability, [
+    { revision, is_sold_out: true, restore_public_page: true },
+    { revision: revision + '-1', is_sold_out: false, restore_public_page: false },
+    { revision: revision + '-2', is_sold_out: true, restore_public_page: false },
+  ])
+  assert.equal(requests.length, 2)
   assert.deepEqual(errors, [])
 } finally {
   release()

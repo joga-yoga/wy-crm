@@ -937,6 +937,18 @@ export async function readOffer(id: string, item: Published): Promise<Work> {
     venue: data.venue ?? { city: '', address_line1: '', title: '' },
   }
 }
+export async function setRetreatAvailability(id: string, item: Published) {
+  return (
+    await apiClient.post<Published>(
+      offerPath(id) + '/' + item.id + '/availability',
+      {
+        revision: item.revision,
+        is_sold_out: !item.is_sold_out,
+        restore_public_page: !item.public,
+      }
+    )
+  ).data
+}
 export async function withdrawOffer(id: string, item: Published) {
   return (
     await apiClient.post<Published>(

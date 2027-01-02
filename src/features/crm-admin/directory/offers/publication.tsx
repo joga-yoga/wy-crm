@@ -12,6 +12,7 @@ import {
   publicationStatus,
   publishOffer,
   readOffer,
+  setRetreatAvailability,
   withdrawOffer,
 } from '@/services/api'
 import type { Preview, Published, Work } from '@/types/directory-offer'
@@ -63,6 +64,34 @@ export function Existing({ id }: { id: string }) {
     onError: () => undefined,
     retry: false,
   })
+  const availability = useMutation({
+    mutationFn: (item: Published) => setRetreatAvailability(id, item),
+    retry: false,
+  })
+  async function changeAvailability(item: Published) {
+    if (read(id).busy || read(id).work?.event_id === item.id) return
+    const action = !item.public
+      ? 'Restore the public link for “' +
+        item.title +
+        '” as sold out? It will stay out of listings.'
+      : item.is_sold_out
+        ? 'Return “' + item.title + '” to active listings?'
+        : 'Mark “' + item.title + '” as sold out? Its link will remain public.'
+    if (!confirm(action)) return
+    const active = session()
+    patch(id, { busy: true, error: undefined })
+    try {
+      const published = await availability.mutateAsync(item)
+      if (active()) patch(id, { published })
+    } catch (e) {
+      if (active()) patch(id, { error: message(e) })
+    } finally {
+      if (active()) {
+        await list.refetch()
+        if (active()) patch(id, { busy: false })
+      }
+    }
+  }
   async function run(item: Published, withdraw: boolean) {
     if (read(id).busy) return
     if (
@@ -117,7 +146,33 @@ export function Existing({ id }: { id: string }) {
               </span>
             )}
           <Link item={item} />
-          {item.public && outreach.visible && (
+          {item.is_sold_out && (
+            <span className='rounded-full bg-muted px-3 py-1 text-sm font-medium'>
+              Brak miejsc
+            </span>
+          )}
+          {item.kind === 'retreat' && typeof item.is_sold_out === 'boolean' && (
+            <Button
+              type='button'
+              size='sm'
+              variant='outline'
+              disabled={
+                row?.busy ||
+                row?.work?.event_id === item.id ||
+                list.isFetching ||
+                list.isError ||
+                outreach.busy
+              }
+              onClick={() => void changeAvailability(item)}
+            >
+              {!item.public
+                ? 'Restore as sold out'
+                : item.is_sold_out
+                  ? 'Return to listings'
+                  : 'Mark as sold out'}
+            </Button>
+          )}
+          {item.public && !item.is_sold_out && outreach.visible && (
             <Button
               type='button'
               size='sm'
