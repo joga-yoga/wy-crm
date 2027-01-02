@@ -151,6 +151,7 @@ export interface Work {
 }
 
 export interface Published {
+  is_sold_out?: boolean
   can_send_email?: boolean
   replayed?: boolean
   id: string
